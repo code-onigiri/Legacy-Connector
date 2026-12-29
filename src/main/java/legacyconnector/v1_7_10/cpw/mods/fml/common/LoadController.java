@@ -1,5 +1,12 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
 /** FML's mod load controller; coremod containers receive one when they register their event bus. */
 public class LoadController {
     /** FML's lifecycle bus (one for the game); the lifecycle posts its events to it too (see Loader's coremod buses). */
@@ -24,6 +31,28 @@ public class LoadController {
     }
 
     public LoadController() {
+    }
+
+    /** FML's mod order; mods can replace this list by reflection during preInit. */
+    private List<ModContainer> activeModList;
+
+    public List<ModContainer> getActiveModList() {
+        return activeModList != null ? activeModList : Loader.instance().getModList();
+    }
+
+    /** Follow the active list without moving records whose containers it does not list. */
+    public <T> List<T> mcc$order(List<T> mods, Function<? super T, ?> containerOf) {
+        List<ModContainer> active = activeModList;
+        if (active == null || active.isEmpty()) return mods;
+        Map<Object, Integer> ranks = new IdentityHashMap<>();
+        for (ModContainer c : active) ranks.putIfAbsent(c, ranks.size());
+        List<T> listed = new ArrayList<>();
+        for (T mod : mods) if (ranks.containsKey(containerOf.apply(mod))) listed.add(mod);
+        listed.sort(Comparator.comparing(mod -> ranks.get(containerOf.apply(mod))));
+        var next = listed.iterator();
+        List<T> out = new ArrayList<>(mods.size());
+        for (T mod : mods) out.add(ranks.containsKey(containerOf.apply(mod)) ? next.next() : mod);
+        return out;
     }
 
     /**

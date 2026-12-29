@@ -918,14 +918,13 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             // (Slab Machines extended FastWorkbench's container). Dependencies on it still count as satisfied (obsoleteIds).
             // A client-only mod on a dedicated server is not there either: FML dropped it, so isModLoaded said false and its integrations stayed off
             // (Roots and Mystical World call Just Enough Resources' API when it is loaded).
-            List<String> present = new ArrayList<>(legacy.stream().filter(j -> LibraryBridges.obsoleteReason(j) == null && !clientOnlyHere(j)).flatMap(j -> j.mods.stream())
-                    .map(m -> m.legacyId).toList());
+            List<String> present = new ArrayList<>();
             // the runtime's copy names each jar's version family ("1.12.2:twilightforest"): a mod of another family counts as loaded for a family
             // only when its API links there (cross-version fit). Untagged entries (bridged libraries, declared APIs) count for every family.
             List<String> presentTagged = new ArrayList<>();
             for (LegacyJar j : legacy) {
                 if (LibraryBridges.obsoleteReason(j) != null || clientOnlyHere(j)) continue;
-                for (var m : j.mods) presentTagged.add(j.version == null ? m.legacyId : j.version.family().id() + ":" + m.legacyId);
+                addPresentModIds(j, present, presentTagged);
             }
             for (SideBySide.Unit u : apiUnits) {
                 present.add(u.modId());
@@ -2779,6 +2778,16 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
         List<Long> out = new ArrayList<>();
         while (m.find()) out.add(Long.parseLong(m.group()));
         return out.stream().mapToLong(Long::longValue).toArray();
+    }
+
+    static void addPresentModIds(LegacyJar jar, List<String> present, List<String> presentTagged) {
+        Set<String> ids = new java.util.LinkedHashSet<>();
+        for (var mod : jar.mods) ids.add(mod.legacyId);
+        ids.addAll(jar.containerModIds);
+        if (jar.containerMod != null) ids.add(jar.containerMod.legacyId);
+        present.addAll(ids);
+        String prefix = jar.version == null ? "" : jar.version.family().id() + ":";
+        for (String id : ids) presentTagged.add(prefix + id);
     }
 
     /** A jar whose mods are all client-only, on a dedicated server: FML never loaded it there. */

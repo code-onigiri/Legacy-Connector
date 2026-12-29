@@ -1154,6 +1154,7 @@ public final class LegacyJarTransformer {
                 // a warning only
             }
         }
+        for (ClassNode node : nodes.values()) result.compatRedirects += FastutilForEach.apply(node, hierarchy);
         int absent = 0;
         for (ClassNode node : nodes.values()) absent += AbsentDependencyStubber.apply(node, hierarchy, result.links);
         if (absent > 0) result.notes.add(absent + " method(s) use mods that are not installed; they throw NoClassDefFoundError if called");
