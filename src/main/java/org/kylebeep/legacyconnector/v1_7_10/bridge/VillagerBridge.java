@@ -1,6 +1,9 @@
 package org.kylebeep.legacyconnector.v1_7_10.bridge;
 
+import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.ListMultimap;
+import com.google.common.collect.Multimaps;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -36,7 +39,8 @@ public final class VillagerBridge {
     private static final Map<Integer, VillagerProfession> CUSTOM = new ConcurrentHashMap<>();
     private static final Map<Integer, ResourceLocation> KEYS = new ConcurrentHashMap<>();
     private static final Map<Integer, ResourceLocation> SKINS = new ConcurrentHashMap<>();
-    private static final Map<Integer, List<VillagerRegistry.IVillageTradeHandler>> HANDLERS = new ConcurrentHashMap<>();
+    private static final ListMultimap<Integer, VillagerRegistry.IVillageTradeHandler> HANDLERS =
+            Multimaps.synchronizedListMultimap(ArrayListMultimap.create());
     private static final List<VillagerRegistry.IVillageCreationHandler> CREATION_HANDLERS = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private VillagerBridge() {}
@@ -153,7 +157,11 @@ public final class VillagerBridge {
     }
 
     public static void registerTradeHandler(int id, VillagerRegistry.IVillageTradeHandler handler) {
-        HANDLERS.computeIfAbsent(id, i -> new ArrayList<>()).add(handler);
+        HANDLERS.put(id, handler);
+    }
+
+    public static ListMultimap<Integer, VillagerRegistry.IVillageTradeHandler> tradeHandlers() {
+        return HANDLERS;
     }
 
     public static void registerCreationHandler(VillagerRegistry.IVillageCreationHandler handler) {
@@ -211,7 +219,11 @@ public final class VillagerBridge {
     // ------------------------------------------------------------------ trades
 
     public static void applyHandlers(int id, EntityVillager villager, MerchantRecipeList list, Random random) {
-        for (var handler : HANDLERS.getOrDefault(id, List.of())) {
+        List<VillagerRegistry.IVillageTradeHandler> handlers;
+        synchronized (HANDLERS) {
+            handlers = new ArrayList<>(HANDLERS.get(id));
+        }
+        for (var handler : handlers) {
             try {
                 handler.manipulateTradesForVillager(villager, list, random);
             } catch (RuntimeException | LinkageError e) {
