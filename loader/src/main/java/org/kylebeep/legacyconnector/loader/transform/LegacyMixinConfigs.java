@@ -126,6 +126,7 @@ final class LegacyMixinConfigs {
                     notes.add("Mixin config " + name + ": disabled by its legacy configuration or the configuration could not be read; not applied");
                     continue;
                 }
+                if (selected.containsKey(name)) addSelectedMixins(cfg, selected.get(name));
                 String pkg = cfg.get("package").getAsString().replace('.', '/') + "/";
                 String movedPkg = movedPackage(cfg, pkg, classMap);
                 if (!movedPkg.equals(pkg)) {
@@ -148,12 +149,10 @@ final class LegacyMixinConfigs {
                 // which mixin classes of the jar apply: a mixin whose superclass is a mixin that does not apply cannot apply either (Mixin
                 // fails the whole target class, and a failed super call is a fatal transformer error)
                 java.util.Set<String> mixinClasses = new java.util.HashSet<>(), ok = new java.util.HashSet<>(), reduced = new java.util.TreeSet<>();
-                if (selected.containsKey(name)) {
-                    JsonArray mixins = cfg.has("mixins") && cfg.get("mixins").isJsonArray() ? cfg.getAsJsonArray("mixins") : new JsonArray();
-                    for (String mixin : selected.get(name).stream().distinct().toList()) mixins.add(mixin);
-                    cfg.add("mixins", mixins);
-                } else if (cfg.has("plugin") && namesMixins(cfg, nodes)) addPluginMixins(cfg, pkg, nodes, listedAnywhere);
-                else if (!listsMixins(cfg)) addCodeListed(cfg, pkg, nodes, hierarchy, listedAnywhere);
+                if (!selected.containsKey(name)) {
+                    if (cfg.has("plugin") && namesMixins(cfg, nodes)) addPluginMixins(cfg, pkg, nodes, listedAnywhere);
+                    else if (!listsMixins(cfg)) addCodeListed(cfg, pkg, nodes, hierarchy, listedAnywhere);
+                }
                 for (String section : new String[] {"mixins", "client", "server"}) {
                     if (!cfg.has(section) || !cfg.get(section).isJsonArray()) continue;
                     for (JsonElement m : cfg.getAsJsonArray(section)) {
@@ -276,6 +275,12 @@ final class LegacyMixinConfigs {
             }
         }
         return pkg;
+    }
+
+    private static void addSelectedMixins(JsonObject cfg, List<String> selected) {
+        JsonArray mixins = cfg.has("mixins") && cfg.get("mixins").isJsonArray() ? cfg.getAsJsonArray("mixins") : new JsonArray();
+        for (String mixin : selected.stream().distinct().toList()) mixins.add(mixin);
+        cfg.add("mixins", mixins);
     }
 
     /** The mixin classes (translated internal names) a config of the jar lists. */

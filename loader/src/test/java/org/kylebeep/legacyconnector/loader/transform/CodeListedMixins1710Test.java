@@ -73,6 +73,10 @@ class CodeListedMixins1710Test implements Opcodes {
     }
 
     private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected, String... configs) {
+        return applied(dropped, selected, java.util.function.UnaryOperator.identity(), configs);
+    }
+
+    private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected, java.util.function.UnaryOperator<String> classMap, String... configs) {
         Map<String, ClassInfo> shim = new HashMap<>();
         for (String c : List.of("java/lang/Object", TESSELLATOR, SKULL)) shim.put(c, new ClassInfo(c, c.startsWith("java") ? null : "java/lang/Object", List.of(), ACC_PUBLIC));
         shim.get(TESSELLATOR).methods.put("draw()I", ACC_PUBLIC);
@@ -82,7 +86,7 @@ class CodeListedMixins1710Test implements Opcodes {
         for (String c : configs) files.put(c, "{\"package\": \"lib.mixins\"}".getBytes(StandardCharsets.UTF_8));
         LegacyJar jar = new LegacyJar(Path.of("lib.jar"));
         jar.version = LegacyVersion.V1_7_10;
-        LegacyMixinConfigs.apply(jar, files, nodes, h, dropped, java.util.function.UnaryOperator.identity(),
+        LegacyMixinConfigs.apply(jar, files, nodes, h, dropped, classMap,
                 LegacyModSet.of(id -> false, List.of(), null), null, new HashSet<>(), selected);
         Map<String, JsonObject> out = new LinkedHashMap<>();
         for (String c : jar.mixinConfigResources) out.put(c, new Gson().fromJson(new String(files.get(c), StandardCharsets.UTF_8), JsonObject.class));
@@ -112,6 +116,18 @@ class CodeListedMixins1710Test implements Opcodes {
         assertTrue(applied(dropped, Map.of(config, List.of()), config).isEmpty());
         var translated = applied(dropped, Map.of(config, List.of("Selected")), config);
         assertEquals("[\"Selected\"]", translated.values().iterator().next().get("mixins").toString());
+    }
+
+    @Test
+    void callbackNamesRelocateTheMixinPackage() {
+        type("other/Target", ACC_PUBLIC);
+        mixin("relocated/lib/mixins/Selected", "other/Target", null);
+        String config = "mixins.lib.late.json";
+        var translated = applied(new HashSet<>(), Map.of(config, List.of("Selected")),
+                name -> name.startsWith("lib/mixins/") ? "relocated/" + name : name, config);
+        var json = translated.values().iterator().next();
+        assertEquals("relocated.lib.mixins", json.get("package").getAsString());
+        assertEquals("[\"Selected\"]", json.get("mixins").toString());
     }
 
     @Test
