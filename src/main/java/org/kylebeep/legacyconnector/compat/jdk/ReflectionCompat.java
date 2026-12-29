@@ -96,6 +96,12 @@ public final class ReflectionCompat {
     /** Method.invoke that records what an InvocationTargetException wraps (callers often log only the wrapper). */
     public static Object invoke(java.lang.reflect.Method method, Object target, Object... args)
             throws IllegalAccessException, java.lang.reflect.InvocationTargetException {
+        if (ModuleReaders.isMixinRegistration(method, args)) {
+            if (method.getName().equals("addConfiguration"))
+                org.kylebeep.legacyconnector.mixinplugin.LegacyMixinRegistration.addConfiguration((String) args[0]);
+            else org.kylebeep.legacyconnector.mixinplugin.LegacyMixinRegistration.addConfigurations((String[]) args[0]);
+            return null;
+        }
         // the stand-in for LaunchWrapper's runTransformers handed out by getDeclaredMethod: nothing is left to transform
         if (method.equals(RUN_TRANSFORMERS) && !(method.getDeclaringClass().isInstance(target))) return args[2];
         if (method.equals(NOTHING)) return null;
