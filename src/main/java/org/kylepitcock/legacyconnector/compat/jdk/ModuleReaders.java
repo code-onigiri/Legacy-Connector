@@ -30,6 +30,29 @@ public final class ModuleReaders {
 
     private ModuleReaders() {}
 
+    static boolean isMixinRegistration(Method method, Object[] args) {
+        if (!method.getDeclaringClass().getName().equals("org.spongepowered.asm.mixin.Mixins")
+                || !Modifier.isStatic(method.getModifiers()) || method.getReturnType() != void.class) return false;
+        Class<?> configType = switch (method.getName()) {
+            case "addConfiguration" -> String.class;
+            case "addConfigurations" -> String[].class;
+            default -> null;
+        };
+        Class<?>[] types = method.getParameterTypes();
+        if (configType == null || types.length < 1 || types.length > 2 || types[0] != configType
+                || (types.length == 2 && !types[1].getName().equals("org.spongepowered.asm.mixin.extensibility.IMixinConfigSource"))) return false;
+        if (args == null || args.length != types.length) throw new IllegalArgumentException("wrong number of arguments");
+        for (int i = 0; i < types.length; i++) {
+            if (args[i] != null && !types[i].isInstance(args[i])) throw new IllegalArgumentException("argument type mismatch");
+        }
+        return true;
+    }
+
+    public static Object invokeFilteringMixins(Method method, Object target, Object... args) throws IllegalAccessException, InvocationTargetException {
+        if (isMixinRegistration(method, args)) return null;
+        return invoke(method, target, args);
+    }
+
     /**
      * {@code Method.invoke} of the legacy coremod pass: the call itself, with a SecureJar reader's {@code list()} answered. Java 8 had no
      * module boundary and the original caller sat next to the method (ClassGraph calling a public method of its own package-private
