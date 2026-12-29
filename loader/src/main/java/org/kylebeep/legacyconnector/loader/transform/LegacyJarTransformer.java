@@ -1341,7 +1341,7 @@ public final class LegacyJarTransformer {
             LegacyModSet mods = modSet(version).recorded();
             MixinQueue.Decisions own = mixinDecisions == null || version != LegacyVersion.V1_12_2 ? null : mixinDecisions.apply(jar, mods);
             if (mixinDecisions != null && version == LegacyVersion.V1_12_2) TranslationDeps.record(SetAnswersHosted.MIXINS, "", () -> decisionsOf(own));
-            var selected = version == LegacyVersion.V1_7_10
+            var selected = version == LegacyVersion.V1_7_10 && side != null
                     ? LateMixinQueue1710.select(classes, () -> {
                         TranslationDeps.record(SetAnswersHosted.MOD, "*late-mixin-ids*", () -> lateMixinIds(mods));
                         return mods.legacyIds();
