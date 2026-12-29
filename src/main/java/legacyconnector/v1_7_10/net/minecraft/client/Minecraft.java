@@ -172,10 +172,11 @@ public class Minecraft {
     }
 
     public static Minecraft getMinecraft() {
-        if (INSTANCE.mcThread == null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            INSTANCE.mcThread = Thread.currentThread();
+        Minecraft minecraft = INSTANCE;
+        if (minecraft != null && minecraft.mcThread == null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            minecraft.mcThread = Thread.currentThread();
         }
-        return INSTANCE;
+        return minecraft;
     }
 
     /** Whether this is the demo version of the game (it never is). */
