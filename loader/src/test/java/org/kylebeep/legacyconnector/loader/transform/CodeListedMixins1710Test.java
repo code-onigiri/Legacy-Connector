@@ -85,17 +85,22 @@ public class CodeListedMixins1710Test implements Opcodes {
     }
 
     private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected, java.util.function.UnaryOperator<String> classMap, String... configs) {
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        for (String c : configs) files.put(c, "{\"package\": \"lib.mixins\"}".getBytes(StandardCharsets.UTF_8));
+        return applied(dropped, selected, classMap, files, "CLIENT");
+    }
+
+    private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected,
+            java.util.function.UnaryOperator<String> classMap, Map<String, byte[]> files, String side) {
         Map<String, ClassInfo> shim = new HashMap<>();
         for (String c : List.of("java/lang/Object", TESSELLATOR, SKULL)) shim.put(c, new ClassInfo(c, c.startsWith("java") ? null : "java/lang/Object", List.of(), ACC_PUBLIC));
         shim.get(TESSELLATOR).methods.put("draw()I", ACC_PUBLIC);
         Hierarchy h = new Hierarchy(new ShimIndex(shim), getClass().getClassLoader(), Map.of(), LegacyVersion.V1_7_10);
         for (ClassNode n : nodes.values()) h.addLocal(ClassInfo.of(n));
-        Map<String, byte[]> files = new LinkedHashMap<>();
-        for (String c : configs) files.put(c, "{\"package\": \"lib.mixins\"}".getBytes(StandardCharsets.UTF_8));
         LegacyJar jar = new LegacyJar(Path.of("lib.jar"));
         jar.version = LegacyVersion.V1_7_10;
         LegacyMixinConfigs.apply(jar, files, nodes, h, dropped, classMap,
-                LegacyModSet.of(id -> false, List.of(), null), null, new HashSet<>(), selected);
+                LegacyModSet.of(id -> false, List.of(), null), null, new HashSet<>(), selected, side);
         Map<String, JsonObject> out = new LinkedHashMap<>();
         for (String c : jar.mixinConfigResources) out.put(c, new Gson().fromJson(new String(files.get(c), StandardCharsets.UTF_8), JsonObject.class));
         return out;
@@ -169,6 +174,22 @@ public class CodeListedMixins1710Test implements Opcodes {
         assertTrue(applied(dropped, Map.of(config, List.of()), config).isEmpty());
         var translated = applied(dropped, Map.of(config, List.of("Selected")), config);
         assertEquals("[\"Selected\"]", translated.values().iterator().next().get("mixins").toString());
+    }
+
+    @Test
+    void onlyCommonAndActiveSideEntriesDeduplicateCallbackSelections() {
+        type("other/Target", ACC_PUBLIC);
+        for (String mixin : List.of("Common", "Client", "Server")) mixin("lib/mixins/" + mixin, "other/Target", null);
+        String config = "mixins.lib.late.json";
+        byte[] json = "{\"package\":\"lib.mixins\",\"mixins\":[\"Common\"],\"client\":[\"Client\"],\"server\":[\"Server\"]}".getBytes(StandardCharsets.UTF_8);
+        for (String side : List.of("CLIENT", "SERVER")) {
+            var translated = applied(new HashSet<>(), Map.of(config, List.of("Common", "Client", "Server")),
+                    java.util.function.UnaryOperator.identity(), new LinkedHashMap<>(Map.of(config, json)), side);
+            var out = translated.values().iterator().next();
+            assertEquals("CLIENT".equals(side) ? "[\"Common\",\"Server\"]" : "[\"Common\",\"Client\"]", out.get("mixins").toString());
+            assertEquals("[\"Client\"]", out.get("client").toString());
+            assertEquals("[\"Server\"]", out.get("server").toString());
+        }
     }
 
     @Test

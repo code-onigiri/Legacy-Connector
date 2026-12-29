@@ -81,12 +81,12 @@ final class LegacyMixinConfigs {
     /** As above; {@code own}: what the mod's own code answered about its configs and mixins ({@link MixinQueue}), null when it was not asked. */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
             java.util.function.UnaryOperator<String> classMap, LegacyModSet mods, MixinQueue.Decisions own, java.util.Set<String> reducedOut) {
-        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, mods, own, reducedOut, Map.of());
+        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, mods, own, reducedOut, Map.of(), null);
     }
 
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
             java.util.function.UnaryOperator<String> classMap, LegacyModSet mods, MixinQueue.Decisions own, java.util.Set<String> reducedOut,
-            Map<String, List<String>> selected) {
+            Map<String, List<String>> selected, String side) {
         List<String> notes = new ArrayList<>();
         List<MixinToggleConfigs.Group> toggleGroups = MixinToggleConfigs.scan(nodes.values());
         Map<String, Boolean> toggled = toggleGroups.isEmpty() ? Map.of() : MixinToggleConfigs.decide(toggleGroups, mods);
@@ -105,7 +105,7 @@ final class LegacyMixinConfigs {
             candidates.add(name);
         }
         String jarKey = jar.fileName().replaceAll("(?i)\\.jar$", "").replaceAll("[^A-Za-z0-9_-]", "_");
-        for (String name : candidates) listedAnywhere.addAll(listedMixins(other.get(name), classMap, selected.get(name)));
+        for (String name : candidates) listedAnywhere.addAll(listedMixins(other.get(name), classMap, selected.get(name), side));
         for (String name : candidates) {
             try {
                 JsonElement parsed = GSON.fromJson(new String(other.get(name), StandardCharsets.UTF_8), JsonElement.class);
@@ -127,7 +127,7 @@ final class LegacyMixinConfigs {
                     notes.add("Mixin config " + name + ": disabled by its legacy configuration or the configuration could not be read; not applied");
                     continue;
                 }
-                if (selected.containsKey(name)) addSelectedMixins(cfg, selected.get(name));
+                if (selected.containsKey(name)) addSelectedMixins(cfg, selected.get(name), side);
                 String pkg = cfg.get("package").getAsString().replace('.', '/') + "/";
                 String movedPkg = movedPackage(cfg, pkg, classMap);
                 if (!movedPkg.equals(pkg)) {
@@ -278,10 +278,10 @@ final class LegacyMixinConfigs {
         return pkg;
     }
 
-    private static void addSelectedMixins(JsonObject cfg, List<String> selected) {
+    private static void addSelectedMixins(JsonObject cfg, List<String> selected, String side) {
         JsonArray mixins = cfg.has("mixins") && cfg.get("mixins").isJsonArray() ? cfg.getAsJsonArray("mixins") : new JsonArray();
         Set<String> listed = new java.util.HashSet<>();
-        for (String section : new String[] {"mixins", "client", "server"}) {
+        for (String section : new String[] {"mixins", "SERVER".equals(side) ? "server" : "client"}) {
             if (cfg.has(section) && cfg.get(section).isJsonArray()) {
                 for (JsonElement m : cfg.getAsJsonArray(section)) if (m.isJsonPrimitive()) listed.add(m.getAsString());
             }
@@ -291,14 +291,14 @@ final class LegacyMixinConfigs {
     }
 
     /** The mixin classes (translated internal names) a config of the jar lists. */
-    private static java.util.Set<String> listedMixins(byte[] json, java.util.function.UnaryOperator<String> classMap, List<String> selected) {
+    private static java.util.Set<String> listedMixins(byte[] json, java.util.function.UnaryOperator<String> classMap, List<String> selected, String side) {
         java.util.Set<String> out = new java.util.HashSet<>();
         try {
             JsonElement parsed = GSON.fromJson(new String(json, StandardCharsets.UTF_8), JsonElement.class);
             if (parsed == null || !parsed.isJsonObject()) return out;
             JsonObject cfg = parsed.getAsJsonObject();
             if (!cfg.has("package") || !cfg.get("package").isJsonPrimitive()) return out;
-            if (selected != null) addSelectedMixins(cfg, selected);
+            if (selected != null) addSelectedMixins(cfg, selected, side);
             String pkg = movedPackage(cfg, cfg.get("package").getAsString().replace('.', '/') + "/", classMap);
             for (String section : new String[] {"mixins", "client", "server"}) {
                 if (cfg.has(section) && cfg.get(section).isJsonArray()) for (JsonElement m : cfg.getAsJsonArray(section)) out.add(pkg + m.getAsString().replace('.', '/'));

@@ -1358,7 +1358,7 @@ public final class LegacyJarTransformer {
                         return lateMixinLibraries.get();
                     })
                     : Map.<String, List<String>>of();
-            result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map, mods, own, reducedMixins, selected));
+            result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map, mods, own, reducedMixins, selected, side));
             for (String name : reducedMixins) outClasses.put(name + ".class", bytes(nodes.get(name)));
             java.util.Set<String> withoutHandlers = new java.util.HashSet<>(droppedMixins);
             withoutHandlers.addAll(reducedMixins);
