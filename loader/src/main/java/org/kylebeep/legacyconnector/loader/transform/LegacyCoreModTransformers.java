@@ -290,8 +290,9 @@ public final class LegacyCoreModTransformers {
             List<StaticRegistration> found = staticTransformerRegistrations(j.path);
             if (!found.isEmpty()) selfRegistered.put(j, found);
         }
-        if (coremods.isEmpty() && selfRegistered.isEmpty()) return empty();
-        LegacyVersion lead = (coremods.isEmpty() ? selfRegistered.keySet().iterator().next() : coremods.get(0)).version;
+        boolean noTransformers = coremods.isEmpty() && selfRegistered.isEmpty();
+        if (noTransformers && (api != LegacyVersion.V1_7_10 || side == null || selectedLibraries == null || legacy.isEmpty())) return empty();
+        LegacyVersion lead = noTransformers ? api : (coremods.isEmpty() ? selfRegistered.keySet().iterator().next() : coremods.get(0)).version;
         LegacyStdout.install(); // their raw prints become log lines, as under FML (launchers read the console as log events)
         try {
             Path apiJar = cacheDir.resolve(apiJarName(api));
@@ -366,6 +367,12 @@ public final class LegacyCoreModTransformers {
             blackboard.putIfAbsent("TweakClasses", new java.util.ArrayList<String>());
             blackboard.putIfAbsent("Tweaks", new java.util.ArrayList<Object>());
             blackboard.putIfAbsent("ArgumentList", new java.util.ArrayList<String>());
+
+            if (noTransformers) {
+                var result = empty();
+                result.lateMixinLibraries = lcl;
+                return result;
+            }
 
             if (api == LegacyVersion.V1_12_2) MixinQueue.loading(legacy, api.id());
             Class<?> pluginType = apiLoader.loadClass(fmlPkg + ".relauncher.IFMLLoadingPlugin");

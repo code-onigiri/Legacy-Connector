@@ -2,11 +2,13 @@ package org.kylebeep.legacyconnector.loader.transform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +17,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.kylebeep.legacyconnector.loader.LegacyJar;
 import org.kylebeep.legacyconnector.loader.LegacyVersion;
 import org.kylebeep.legacyconnector.loader.shim.ClassInfo;
@@ -109,7 +114,7 @@ public class CodeListedMixins1710Test implements Opcodes {
     }
 
     @Test
-    void callbacksResolveHelpersFromTheSharedLoader() throws Exception {
+    void callbacksResolveHelpersFromTheSharedLoader(@TempDir Path temp) throws Exception {
         String callback = Type.getInternalName(SharedCallback.class);
         byte[] original;
         try (var in = getClass().getResourceAsStream("/" + callback + ".class")) {
@@ -123,8 +128,24 @@ public class CodeListedMixins1710Test implements Opcodes {
         assertTrue(LateMixinQueue1710.select(classes, Set::of, "CLIENT", notes).isEmpty());
         assertTrue(notes.getFirst().contains(SharedHelper.class.getSimpleName()));
         notes.clear();
+
+        String helper = Type.getInternalName(SharedHelper.class) + ".class";
+        Path lib = temp.resolve("helper.jar");
+        try (var zip = new ZipOutputStream(Files.newOutputStream(lib)); var in = getClass().getResourceAsStream("/" + helper)) {
+            zip.putNextEntry(new ZipEntry(helper));
+            in.transferTo(zip);
+        }
+        var jar = new LegacyJar(lib);
+        jar.version = LegacyVersion.V1_7_10;
+        Path cache = Files.createDirectory(temp.resolve("cache"));
+        assertNull(LegacyCoreModTransformers.load(List.of(jar), cache, temp, "CLIENT", null, jar.version).lateMixinLibraries());
+        assertNull(LegacyCoreModTransformers.load(List.of(), cache, temp, "CLIENT", null, jar.version,
+                null, false, name -> true, null, Set.of()).lateMixinLibraries());
+        var staged = LegacyCoreModTransformers.load(List.of(jar), cache, temp, "CLIENT", null, jar.version,
+                null, false, name -> true, null, Set.of());
+        assertTrue(staged.isEmpty());
         assertEquals(Map.of("mixins.lib.late.json", List.of("Selected")),
-                LateMixinQueue1710.select(classes, Set::of, "CLIENT", notes, getClass()::getClassLoader));
+                LateMixinQueue1710.select(classes, Set::of, "CLIENT", notes, staged::lateMixinLibraries));
         assertTrue(notes.isEmpty());
     }
 
