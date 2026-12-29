@@ -157,6 +157,16 @@ class CodeListedMixins1710Test implements Opcodes {
     }
 
     @Test
+    void inferredConfigsDoNotClaimCallbackMixins() {
+        mixin("lib/mixins/MixinSkull", SKULL, "lib/Compiling");
+        String late = "mixins.lib.late.json";
+        var translated = applied(new HashSet<>(), Map.of(late, List.of("MixinSkull", "MixinSkull")), "mixins.lib.early.json", late);
+        assertEquals(1, translated.size());
+        assertTrue(translated.keySet().iterator().next().endsWith(late));
+        assertEquals("[\"MixinSkull\"]", translated.values().iterator().next().get("mixins").toString());
+    }
+
+    @Test
     void twoConfigsOfOnePackageListAMixinOnce() {
         mixin("lib/mixins/MixinSkull", SKULL, "lib/Rotating");
         assertEquals(1, applied(new HashSet<>(), "mixins.lib.early.json", "mixins.lib.late.json").size());

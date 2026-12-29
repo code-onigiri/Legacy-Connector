@@ -104,7 +104,7 @@ final class LegacyMixinConfigs {
             candidates.add(name);
         }
         String jarKey = jar.fileName().replaceAll("(?i)\\.jar$", "").replaceAll("[^A-Za-z0-9_-]", "_");
-        for (String name : candidates) listedAnywhere.addAll(listedMixins(other.get(name), classMap));
+        for (String name : candidates) listedAnywhere.addAll(listedMixins(other.get(name), classMap, selected.get(name)));
         for (String name : candidates) {
             try {
                 JsonElement parsed = GSON.fromJson(new String(other.get(name), StandardCharsets.UTF_8), JsonElement.class);
@@ -279,18 +279,25 @@ final class LegacyMixinConfigs {
 
     private static void addSelectedMixins(JsonObject cfg, List<String> selected) {
         JsonArray mixins = cfg.has("mixins") && cfg.get("mixins").isJsonArray() ? cfg.getAsJsonArray("mixins") : new JsonArray();
-        for (String mixin : selected.stream().distinct().toList()) mixins.add(mixin);
+        Set<String> listed = new java.util.HashSet<>();
+        for (String section : new String[] {"mixins", "client", "server"}) {
+            if (cfg.has(section) && cfg.get(section).isJsonArray()) {
+                for (JsonElement m : cfg.getAsJsonArray(section)) if (m.isJsonPrimitive()) listed.add(m.getAsString());
+            }
+        }
+        for (String mixin : selected) if (listed.add(mixin)) mixins.add(mixin);
         cfg.add("mixins", mixins);
     }
 
     /** The mixin classes (translated internal names) a config of the jar lists. */
-    private static java.util.Set<String> listedMixins(byte[] json, java.util.function.UnaryOperator<String> classMap) {
+    private static java.util.Set<String> listedMixins(byte[] json, java.util.function.UnaryOperator<String> classMap, List<String> selected) {
         java.util.Set<String> out = new java.util.HashSet<>();
         try {
             JsonElement parsed = GSON.fromJson(new String(json, StandardCharsets.UTF_8), JsonElement.class);
             if (parsed == null || !parsed.isJsonObject()) return out;
             JsonObject cfg = parsed.getAsJsonObject();
             if (!cfg.has("package") || !cfg.get("package").isJsonPrimitive()) return out;
+            if (selected != null) addSelectedMixins(cfg, selected);
             String pkg = movedPackage(cfg, cfg.get("package").getAsString().replace('.', '/') + "/", classMap);
             for (String section : new String[] {"mixins", "client", "server"}) {
                 if (cfg.has(section) && cfg.get(section).isJsonArray()) for (JsonElement m : cfg.getAsJsonArray(section)) out.add(pkg + m.getAsString().replace('.', '/'));
