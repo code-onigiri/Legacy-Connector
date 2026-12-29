@@ -20,16 +20,21 @@ import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingDropsEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.player.PlayerDropsEvent;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.ShapelessOreRecipe;
+import net.neoforged.fml.loading.FMLPaths;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.kylebeep.legacyconnector.GameForTests;
 import org.kylebeep.legacyconnector.core.LegacyModRecord;
+import org.kylebeep.legacyconnector.core.data.TestComponents;
 import org.kylebeep.legacyconnector.v1_7_10.LegacyModContainer1710;
 
 /** Mods cast to, and listen for, what a class of 1.7.10 extends or implements. */
 class OldParents1710Test {
-    @BeforeAll static void boot() {
+    @BeforeAll static void boot(@TempDir java.nio.file.Path gameDir) {
+        if (FMLPaths.GAMEDIR.get() == null) FMLPaths.loadAbsolutePaths(gameDir);
         GameForTests.boot();
+        TestComponents.bindLegacyMeta();
     }
 
     private static void is(String type, String... parents) throws ClassNotFoundException {
