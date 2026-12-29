@@ -52,4 +52,25 @@ class LibraryBridgesCclTest {
         jar(mods.resolve("ccl.jar"), "codechicken/lib/CodeChickenLib.class", "META-INF/neoforge.mods.toml");
         assertFalse(LibraryBridges.realCodeChickenLib(mods));
     }
+
+    @Test
+    void bundledLegacyLibraryIsRecognisedByContent(@TempDir Path mods) throws IOException {
+        Files.createDirectories(mods.resolve("1.7.10"));
+        jar(mods.resolve("1.7.10").resolve("CodeChickenCore.jar"), "codechicken/lib/vec/Transformation.class",
+                "codechicken/lib/render/CCRenderState.class", "codechicken/lib/data/MCDataInput.class");
+        assertTrue(LibraryBridges.realCodeChickenLib(mods));
+    }
+
+    @Test
+    void partialShadedLibraryDoesNotCount(@TempDir Path mods) throws IOException {
+        jar(mods.resolve("other.jar"), "codechicken/lib/vec/Transformation.class", "codechicken/lib/render/CCRenderState.class");
+        assertFalse(LibraryBridges.realCodeChickenLib(mods));
+    }
+
+    @Test
+    void modernBundledLibraryDoesNotCount(@TempDir Path mods) throws IOException {
+        jar(mods.resolve("other.jar"), "codechicken/lib/vec/Transformation.class", "codechicken/lib/render/CCRenderState.class",
+                "codechicken/lib/data/MCDataInput.class", "META-INF/mods.toml");
+        assertFalse(LibraryBridges.realCodeChickenLib(mods));
+    }
 }

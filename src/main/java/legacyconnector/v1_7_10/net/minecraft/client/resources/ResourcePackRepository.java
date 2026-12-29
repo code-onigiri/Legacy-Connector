@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.DynamicTexture;
 import legacyconnector.v1_7_10.net.minecraft.client.renderer.texture.TextureManager;
+import legacyconnector.v1_7_10.net.minecraft.client.resources.data.IMetadataSerializer;
 import legacyconnector.v1_7_10.net.minecraft.util.ResourceLocation;
 import net.minecraft.server.packs.repository.Pack;
 import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks;
@@ -23,6 +24,7 @@ import org.kylepitcock.legacyconnector.v1_7_10.client.LegacyResourcePacks;
 public class ResourcePackRepository {
     public static final ResourcePackRepository INSTANCE = new ResourcePackRepository();
 
+    public final IMetadataSerializer rprMetadataSerializer = new IMetadataSerializer();
     private List repositoryEntriesAll = new ArrayList();
     private List repositoryEntries = new ArrayList();
     /** True once a mod set the active entries. */

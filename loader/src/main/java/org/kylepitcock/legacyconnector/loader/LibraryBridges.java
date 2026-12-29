@@ -439,8 +439,11 @@ public final class LibraryBridges {
     private static boolean isLegacyCodeChickenLib(Path jar) {
         if (!jar.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar") || !Files.isRegularFile(jar)) return false;
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(jar.toFile())) {
+            if (zip.getEntry("META-INF/neoforge.mods.toml") != null || zip.getEntry("META-INF/mods.toml") != null) return false;
             return zip.getEntry("codechicken/lib/CodeChickenLib.class") != null
-                    && zip.getEntry("META-INF/neoforge.mods.toml") == null && zip.getEntry("META-INF/mods.toml") == null;
+                    || (zip.getEntry("codechicken/lib/vec/Transformation.class") != null
+                            && zip.getEntry("codechicken/lib/render/CCRenderState.class") != null
+                            && zip.getEntry("codechicken/lib/data/MCDataInput.class") != null);
         } catch (IOException | RuntimeException e) {
             return false;
         }

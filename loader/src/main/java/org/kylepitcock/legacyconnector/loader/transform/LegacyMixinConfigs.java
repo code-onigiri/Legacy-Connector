@@ -169,6 +169,7 @@ final class LegacyMixinConfigs {
                 }
                 if (total == 0) continue; // not a mixin config after all
                 if (kept == 0) {
+                    other.remove(name);
                     notes.add("Mixin config " + name + ": none of its " + total + " mixin(s) target a translated mod class; not applied");
                     continue;
                 }
