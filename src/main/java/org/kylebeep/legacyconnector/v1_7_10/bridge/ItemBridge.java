@@ -1553,6 +1553,10 @@ public final class ItemBridge {
             }
             net.minecraft.world.item.Item fixed = fixedModern(info, meta);
             net.minecraft.world.item.Item modern = fixed != null ? fixed : vanillaItem(info.legacyName(), item.getHasSubtypes() ? meta : 0);
+            if (modern == Items.AIR && item instanceof ItemBlock blockItem && blockItem.mcc$block() != null) {
+                var blockForm = BlockBridge.toModern(blockItem.mcc$block(), meta).getBlock().asItem();
+                if (blockForm != Items.AIR) modern = blockForm;
+            }
             var stack = new net.minecraft.world.item.ItemStack(modern, count);
             Map<Item, Map<Integer, Carried>> hosted = carried;
             Carried own = hosted == null || !hosted.containsKey(item) ? null : hosted.get(item).get(meta);

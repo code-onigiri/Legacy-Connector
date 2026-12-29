@@ -1,10 +1,17 @@
 package org.kylebeep.legacyconnector.v1_7_10.bridge;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
+import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -12,6 +19,44 @@ import org.junit.jupiter.api.Test;
  * without it {@code ItemBridge.vanilla} used to build a plain Item, and a mod's {@code instanceof ItemDye} (Traincraft painting) was false.
  */
 class VanillaItemWrapperConstructorTest {
+    @BeforeAll
+    static void bootstrap() throws Exception {
+        var dist = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("dist");
+        dist.setAccessible(true);
+        dist.set(null, net.neoforged.api.distmarker.Dist.CLIENT);
+        net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), java.util.Map.of());
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+        org.kylebeep.legacyconnector.core.data.TestComponents.bindLegacyMeta();
+    }
+
+    @Test
+    void aBlockItemWithoutAnItemMappingUsesItsFlattenedBlockVariant() {
+        var slab = Item.getItemFromBlock(Blocks.double_stone_slab);
+        var stack = new ItemStack(slab, 2, 1);
+        assertSame(Items.SANDSTONE_SLAB, stack.mcc$modern().getItem());
+        assertSame(slab, stack.getItem());
+        assertEquals(1, stack.getItemDamage());
+        var copy = stack.copy();
+        ItemStack.mcc$set$stackSize(copy, 1);
+        assertEquals(1, ItemStack.mcc$get$stackSize(copy));
+        assertEquals(2, ItemStack.mcc$get$stackSize(stack));
+    }
+
+    @Test
+    void anExplicitItemMappingTakesPriorityOverTheBlockForm() {
+        var wheat = Item.getItemFromBlock(Blocks.wheat);
+        assertSame(Items.WHEAT, ItemBridge.toModern(wheat, 1, 0).getItem());
+    }
+
+    @Test
+    void aBlockWithoutAModernItemStillProducesAnEmptyStack() {
+        var water = Item.getItemFromBlock(Blocks.water);
+        assertTrue(ItemBridge.toModern(water, 1, 0).isEmpty());
+        var slab = Item.getItemFromBlock(Blocks.double_stone_slab);
+        assertTrue(ItemBridge.toModern(slab, 0, 1).isEmpty());
+    }
+
     @Test
     void everyHandWrittenVanillaItemClassHasTheWrapperConstructor() {
         List<String> missing = new ArrayList<>();
