@@ -1,9 +1,16 @@
 package legacyconnector.v1_7_10.net.minecraftforge.oredict;
 
+import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.RandomAccess;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import legacyconnector.v1_7_10.net.minecraft.block.Block;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
@@ -20,6 +27,8 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.OreDictBridge;
 public class OreDictionary {
     /** Registrations of stacks whose block had no item yet (see {@link #drainPending}). */
     private static final List<Object[]> PENDING = new ArrayList<>();
+    private static volatile boolean hasPending;
+    private static int drainingDepth;
 
     public static final int WILDCARD_VALUE = Short.MAX_VALUE;
     private static final List<String> idToName = new ArrayList<>();
@@ -27,8 +36,9 @@ public class OreDictionary {
     private static final List<ArrayList<ItemStack>> idToStack = new ArrayList<>();
     /** Forge's read-only views of the lists (getOres hands them out); the same lists here, as mods read either by reflection. */
     private static final List<ArrayList<ItemStack>> idToStackUn = idToStack;
-    /** How many stacks registerOre put in each id's list: a list of another size was changed by a mod directly (see getOreIDs). */
+    /** How many stacks registerOre put in each id's list. */
     private static final List<Integer> registeredCount = new ArrayList<>();
+    private static final Set<Integer> directlyEdited = ConcurrentHashMap.newKeySet();
     /** Ore ids per item object and metadata (-1: any metadata), what registerOre put in the lists; getOreIDs reads it. */
     private static final Map<Item, Map<Integer, List<Integer>>> byItem = new HashMap<>();
     /** Forge's item-key to ore-ids map; mods that replace vanilla blocks read it by reflection. Key: item id | (damage + 1) << 16. */
@@ -50,7 +60,7 @@ public class OreDictionary {
             idToName.add(name);
             id = idToName.size() - 1;
             nameToId.put(name, id);
-            idToStack.add(new ArrayList<>());
+            idToStack.add(new TrackedList(id));
             registeredCount.add(0);
         }
         return id;
@@ -67,14 +77,15 @@ public class OreDictionary {
 
     /**
      * Forge's lookup: the ids registered for the stack's item at any metadata and at its own metadata ({@code stackToId}), in id order.
-     * A mod can change a registration list directly (DragonAPI reaches it through the {@code list} field of {@link #getOres}'s result); an
-     * id whose list no longer has the size registerOre left is decided by scanning that list, as before.
+     * A mod can change a registration list directly (DragonAPI reaches it through the {@code list} field of {@link #getOres}'s result); a
+     * directly edited list is authoritative for its id.
      */
     public static int[] getOreIDs(ItemStack stack) {
-        if (stack == null || stack.getItem() == null) return new int[0];
+        Item item = stack == null ? null : stack.getItem();
+        if (item == null) return new int[0];
         drainPending(); // registrations made before their block had an item (Forestry's ores) count too
         java.util.TreeSet<Integer> found = new java.util.TreeSet<>();
-        Map<Integer, List<Integer>> forItem = byItem.get(stack.getItem());
+        Map<Integer, List<Integer>> forItem = byItem.get(item);
         if (forItem != null) {
             List<Integer> any = forItem.get(-1);
             if (any != null) found.addAll(any);
@@ -82,11 +93,9 @@ public class OreDictionary {
             List<Integer> exact = damage == WILDCARD_VALUE ? null : forItem.get(damage);
             if (exact != null) found.addAll(exact);
         }
-        for (int i = 0; i < idToStack.size(); i++) {
-            ArrayList<ItemStack> list = idToStack.get(i);
-            if (list.size() == registeredCount.get(i)) continue;
+        for (int i : directlyEdited) {
             found.remove(i);
-            for (ItemStack s : list) {
+            for (ItemStack s : idToStack.get(i)) {
                 if (itemMatches(s, stack, false)) {
                     found.add(i);
                     break;
@@ -97,7 +106,7 @@ public class OreDictionary {
         // Names from the modern item's tags (a modern mod's or vanilla's copper in c:ingots/copper). Tags cannot tell metadata apart: a
         // name this item was registered under at some metadata is in the tag of the whole item (Mariculture's materials item carried every
         // one of its subtypes' names, dyes included, on each subtype), and the metadata-exact entries above have already answered for it.
-        java.util.Set<Integer> own = itemToIds.get(stack.getItem());
+        java.util.Set<Integer> own = itemToIds.get(item);
         for (String name : OreDictBridge.modernNamesFor(stack)) {
             int id = getOreID(name);
             if (own != null && own.contains(id)) continue;
@@ -107,7 +116,9 @@ public class OreDictionary {
             int id = getOreID(name);
             if (!out.contains(id)) out.add(id);
         }
-        return out.stream().mapToInt(Integer::intValue).toArray();
+        int[] ids = new int[out.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = out.get(i);
+        return ids;
     }
 
     @Deprecated
@@ -166,6 +177,182 @@ public class OreDictionary {
         UnmodifiableArrayList(ArrayList<E> list) {
             super(list);
             this.list = list;
+        }
+    }
+
+    private static final class TrackedList extends ArrayList<ItemStack> {
+        private final int oreId;
+
+        TrackedList(int oreId) {
+            this.oreId = oreId;
+        }
+
+        private void edited() {
+            directlyEdited.add(oreId);
+        }
+
+        void addRegistered(ItemStack stack) {
+            super.add(stack);
+        }
+
+        @Override
+        public Object clone() {
+            return new ArrayList<>(this);
+        }
+
+        @Override
+        public boolean add(ItemStack stack) {
+            super.add(stack);
+            edited();
+            return true;
+        }
+
+        @Override
+        public void add(int index, ItemStack stack) {
+            super.add(index, stack);
+            edited();
+        }
+
+        @Override
+        public boolean addAll(Collection<? extends ItemStack> stacks) {
+            if (!super.addAll(stacks)) return false;
+            edited();
+            return true;
+        }
+
+        @Override
+        public boolean addAll(int index, Collection<? extends ItemStack> stacks) {
+            if (!super.addAll(index, stacks)) return false;
+            edited();
+            return true;
+        }
+
+        @Override
+        public ItemStack set(int index, ItemStack stack) {
+            ItemStack previous = super.set(index, stack);
+            edited();
+            return previous;
+        }
+
+        @Override
+        public ItemStack remove(int index) {
+            ItemStack previous = super.remove(index);
+            edited();
+            return previous;
+        }
+
+        @Override
+        public boolean remove(Object stack) {
+            if (!super.remove(stack)) return false;
+            edited();
+            return true;
+        }
+
+        @Override
+        public boolean removeAll(Collection<?> stacks) {
+            int size = size();
+            try {
+                return super.removeAll(stacks);
+            } finally {
+                if (size() != size) edited();
+            }
+        }
+
+        @Override
+        public boolean retainAll(Collection<?> stacks) {
+            int size = size();
+            try {
+                return super.retainAll(stacks);
+            } finally {
+                if (size() != size) edited();
+            }
+        }
+
+        @Override
+        public void clear() {
+            boolean hadEntries = !isEmpty();
+            super.clear();
+            if (hadEntries) edited();
+        }
+
+        @Override
+        public boolean removeIf(Predicate<? super ItemStack> filter) {
+            if (!super.removeIf(filter)) return false;
+            edited();
+            return true;
+        }
+
+        @Override
+        public void replaceAll(UnaryOperator<ItemStack> operator) {
+            try {
+                super.replaceAll(operator);
+            } finally {
+                if (!isEmpty()) edited();
+            }
+        }
+
+        @Override
+        protected void removeRange(int fromIndex, int toIndex) {
+            super.removeRange(fromIndex, toIndex);
+            if (fromIndex != toIndex) edited();
+        }
+
+        @Override
+        public List<ItemStack> subList(int fromIndex, int toIndex) {
+            return new TrackedSubList(super.subList(fromIndex, toIndex));
+        }
+
+        private final class TrackedSubList extends AbstractList<ItemStack> implements RandomAccess {
+            private final List<ItemStack> view;
+
+            TrackedSubList(List<ItemStack> view) {
+                this.view = view;
+            }
+
+            @Override
+            public ItemStack get(int index) { return view.get(index); }
+
+            @Override
+            public int size() { return view.size(); }
+
+            @Override
+            public ItemStack set(int index, ItemStack stack) {
+                ItemStack previous = view.set(index, stack);
+                edited();
+                return previous;
+            }
+
+            @Override
+            public void add(int index, ItemStack stack) {
+                view.add(index, stack);
+                modCount++;
+                edited();
+            }
+
+            @Override
+            public boolean addAll(int index, Collection<? extends ItemStack> stacks) {
+                if (!view.addAll(index, stacks)) return false;
+                modCount++;
+                edited();
+                return true;
+            }
+
+            @Override
+            public ItemStack remove(int index) {
+                ItemStack previous = view.remove(index);
+                modCount++;
+                edited();
+                return previous;
+            }
+
+            @Override
+            protected void removeRange(int fromIndex, int toIndex) {
+                view.subList(fromIndex, toIndex).clear();
+                if (fromIndex != toIndex) {
+                    modCount++;
+                    edited();
+                }
+            }
         }
     }
 
@@ -252,14 +439,24 @@ public class OreDictionary {
      * registered (Forestry's ores): the stack has no item yet. Such registrations wait until the block has one, then count (they were dropped, so
      * oreCopper, oreTin and oreApatite never reached the ore tags, #382).
      */
-    private static synchronized void drainPending() {
-        if (PENDING.isEmpty()) return;
-        for (var it = new ArrayList<>(PENDING).iterator(); it.hasNext();) {
-            Object[] e = it.next();
-            ItemStack stack = (ItemStack) e[1];
-            if (stack.getItem() == null) continue;
-            PENDING.remove(e);
-            registerOre((String) e[0], stack);
+    private static void drainPending() {
+        if (!hasPending) return;
+        synchronized (OreDictionary.class) {
+            if (PENDING.isEmpty()) {
+                if (drainingDepth == 0) hasPending = false;
+                return;
+            }
+            drainingDepth++;
+            try {
+                for (Object[] e : new ArrayList<>(PENDING)) {
+                    ItemStack stack = (ItemStack) e[1];
+                    if (stack.getItem() == null) continue;
+                    PENDING.remove(e);
+                    registerOre((String) e[0], stack);
+                }
+            } finally {
+                if (--drainingDepth == 0) hasPending = !PENDING.isEmpty();
+            }
         }
     }
 
@@ -267,6 +464,7 @@ public class OreDictionary {
         if (name != null && !name.isEmpty() && ore != null && ore.mcc$pending()) {
             synchronized (OreDictionary.class) {
                 PENDING.add(new Object[] {name, ore});
+                hasPending = true;
             }
             return;
         }
@@ -274,7 +472,7 @@ public class OreDictionary {
         if (name == null || name.isEmpty() || ore == null || ore.getItem() == null) return;
         int id = getOreID(name);
         ItemStack copy = ore.copy();
-        idToStack.get(id).add(copy);
+        ((TrackedList) idToStack.get(id)).addRegistered(copy);
         registeredCount.set(id, registeredCount.get(id) + 1);
         int key = Item.getIdFromItem(copy.getItem());
         if (copy.getItemDamage() != WILDCARD_VALUE) key |= (copy.getItemDamage() + 1) << 16;
