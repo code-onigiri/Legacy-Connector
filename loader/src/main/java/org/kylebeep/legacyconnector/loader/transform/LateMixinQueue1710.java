@@ -23,6 +23,11 @@ public final class LateMixinQueue1710 {
     private LateMixinQueue1710() {}
 
     static Map<String, List<String>> select(Map<String, byte[]> classes, Supplier<Set<String>> mods, String side, List<String> notes) {
+        return select(classes, mods, side, notes, () -> null);
+    }
+
+    static Map<String, List<String>> select(Map<String, byte[]> classes, Supplier<Set<String>> mods, String side,
+            List<String> notes, Supplier<ClassLoader> shared) {
         Map<String, List<String>> configs = new java.util.LinkedHashMap<>();
         ClassLoader loader = new ClassLoader(ClassLoader.getPlatformClassLoader()) {
             @Override
@@ -31,7 +36,11 @@ public final class LateMixinQueue1710 {
                 if (name.equals(Launch.class.getName())) return Launch.class;
                 if (name.equals(Side.class.getName())) return Side.class;
                 byte[] original = classes.get(name.replace('.', '/'));
-                if (original == null) throw new ClassNotFoundException(name);
+                if (original == null) {
+                    ClassLoader fallback = shared.get();
+                    if (fallback != null) return Class.forName(name, false, fallback);
+                    throw new ClassNotFoundException(name);
+                }
                 ClassWriter writer = new ClassWriter(0);
                 new ClassReader(original).accept(new ClassRemapper(writer, new SimpleRemapper(TYPES)), 0);
                 byte[] translated = writer.toByteArray();

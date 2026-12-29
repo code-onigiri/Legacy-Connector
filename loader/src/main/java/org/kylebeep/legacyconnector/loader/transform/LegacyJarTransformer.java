@@ -72,6 +72,13 @@ public final class LegacyJarTransformer {
 
     private java.util.List<org.kylebeep.legacyconnector.loader.LegacyModDecl> installedMods = java.util.List.of();
     private java.util.function.BiFunction<LegacyJar, LegacyModSet, MixinQueue.Decisions> mixinDecisions;
+    private java.util.function.Supplier<ClassLoader> lateMixinLibraries = () -> null;
+    private String lateMixinLibraryKey = "";
+
+    public void lateMixinLibraries(java.util.function.Supplier<ClassLoader> libraries, String key) {
+        lateMixinLibraries = libraries;
+        lateMixinLibraryKey = key;
+    }
 
     public LegacyJarTransformer(ShimIndex shim, ClassLoader libraries) {
         this.shim = shim;
@@ -683,7 +690,8 @@ public final class LegacyJarTransformer {
             // a jar that could not be read has no answer that a later launch could give again
             case SetAnswersHosted.SELF -> scanned.containsKey(jar) ? scanned.get(jar) + "/" + TranslationDeps.digest(org.kylebeep.legacyconnector.loader.JarFacts.of(jar)) : "unread " + System.nanoTime();
             case SetAnswersHosted.PRESENT -> String.valueOf(presentMods.getOrDefault(version, java.util.Set.of()).contains(question));
-            case SetAnswersHosted.MOD -> "*late-mixin-ids*".equals(question) ? lateMixinIds(modSet(version)) : modSet(version).answer(question);
+            case SetAnswersHosted.MOD -> "*late-mixin-ids*".equals(question) ? lateMixinIds(modSet(version))
+                    : "*late-mixin-libraries*".equals(question) ? lateMixinLibraryKey : modSet(version).answer(question);
             case SetAnswersHosted.ELSEWHERE -> String.valueOf(bundledByOtherVersions.getOrDefault(version, java.util.Set.of()).contains(question));
             case SetAnswersHosted.LIBRARIES -> librariesOf(java.util.Set.of(question.split(",")));
             case SetAnswersHosted.COREMOD_ADDED -> CoremodAdditionMixins.interfaceAdditions(question);
@@ -1345,7 +1353,10 @@ public final class LegacyJarTransformer {
                     ? LateMixinQueue1710.select(classes, () -> {
                         TranslationDeps.record(SetAnswersHosted.MOD, "*late-mixin-ids*", () -> lateMixinIds(mods));
                         return mods.legacyIds();
-                    }, side, result.notes)
+                    }, side, result.notes, () -> {
+                        TranslationDeps.record(SetAnswersHosted.MOD, "*late-mixin-libraries*", () -> lateMixinLibraryKey);
+                        return lateMixinLibraries.get();
+                    })
                     : Map.<String, List<String>>of();
             result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map, mods, own, reducedMixins, selected));
             for (String name : reducedMixins) outClasses.put(name + ".class", bytes(nodes.get(name)));

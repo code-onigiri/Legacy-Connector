@@ -1282,6 +1282,12 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             MixinOnlyJars.adopt(legacy, List.of(modsDir, modsDir.resolve(Mc172Jars.FOLDER), modsDir.resolve("1.7.10"), modsDir.resolve("1.12.2")));
             phases.end("links between versions");
             Map<LegacyVersion, byte[]> fullSet = modSetDigests(legacy, loading, bridges, crossVersion, bundledElsewhere, modernLibs, fit.owners().isEmpty() ? "" : fit.fingerprint());
+            byte[] lateMixinSet = fullSet.get(LegacyVersion.V1_7_10);
+            if (lateMixinSet != null) transformer.lateMixinLibraries(() -> {
+                synchronized (coremods) {
+                    return coremodsFor.apply(LegacyVersion.V1_7_10).lateMixinLibraries();
+                }
+            }, HexFormat.of().formatHex(lateMixinSet));
             listsOf.sets(listKeys(fullSet));
             // 1.20.1 translations are keyed on the jar and the launch-wide inputs only; what each asked about the other jars is in its dependency file
             // (TranslationDeps), so a changed mod set re-translates the jars whose answers changed, not all of them

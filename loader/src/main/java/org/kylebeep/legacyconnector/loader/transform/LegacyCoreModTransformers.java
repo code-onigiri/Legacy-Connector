@@ -80,6 +80,10 @@ public final class LegacyCoreModTransformers {
     /** Asks the mods of this set which of their mixins apply; null for an empty set and versions other than 1.12.2. */
     public MixinQueue mixinQueue() { return mixinQueue; }
 
+    private ClassLoader lateMixinLibraries;
+
+    public ClassLoader lateMixinLibraries() { return lateMixinLibraries; }
+
     /** The classes this set's frame computations merge (its own launch class loader); null for an empty set. */
     private CompatClassWriter.Frames frames;
 
@@ -612,6 +616,7 @@ public final class LegacyCoreModTransformers {
             result.gameUrls = apiLoader;
             result.fmlRemapper = apiLoader.loadClass(remapperClass(api));
             result.shimClasses = fml instanceof ShimLoader shim ? shim : null;
+            if (api == LegacyVersion.V1_7_10) result.lateMixinLibraries = lcl;
             if (api == LegacyVersion.V1_12_2) {
                 @SuppressWarnings("unchecked")
                 UnaryOperator<byte[]> definer = (UnaryOperator<byte[]>) lclClass.getField("mcc$definer").get(null);

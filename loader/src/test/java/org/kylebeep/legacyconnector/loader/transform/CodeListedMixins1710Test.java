@@ -20,15 +20,18 @@ import org.kylebeep.legacyconnector.loader.LegacyJar;
 import org.kylebeep.legacyconnector.loader.LegacyVersion;
 import org.kylebeep.legacyconnector.loader.shim.ClassInfo;
 import org.kylebeep.legacyconnector.loader.shim.ShimIndex;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.objectweb.asm.commons.ClassRemapper;
+import org.objectweb.asm.commons.SimpleRemapper;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodNode;
 
 /** 1.7.10 configs whose mixins the mod's code lists at launch: what their mixins add to legacy API classes is there without asking that code. */
-class CodeListedMixins1710Test implements Opcodes {
+public class CodeListedMixins1710Test implements Opcodes {
     private static final String M = "Lorg/spongepowered/asm/mixin/";
     private static final String SHIM = "legacyconnector/v1_7_10/net/minecraft/";
     private static final String TESSELLATOR = SHIM + "client/renderer/Tessellator", SKULL = SHIM + "tileentity/TileEntitySkull";
@@ -103,6 +106,35 @@ class CodeListedMixins1710Test implements Opcodes {
             throw new AssertionError("No callback should have been selected");
         }, "CLIENT", notes).isEmpty());
         assertTrue(notes.isEmpty());
+    }
+
+    @Test
+    void callbacksResolveHelpersFromTheSharedLoader() throws Exception {
+        String callback = Type.getInternalName(SharedCallback.class);
+        byte[] original;
+        try (var in = getClass().getResourceAsStream("/" + callback + ".class")) {
+            var writer = new ClassWriter(0);
+            new ClassReader(in).accept(new ClassRemapper(writer, new SimpleRemapper(Type.getInternalName(LateMixinQueue1710.Loader.class),
+                    "com/gtnewhorizon/gtnhmixins/ILateMixinLoader")), 0);
+            original = writer.toByteArray();
+        }
+        var classes = Map.of(callback, original);
+        var notes = new ArrayList<String>();
+        assertTrue(LateMixinQueue1710.select(classes, Set::of, "CLIENT", notes).isEmpty());
+        assertTrue(notes.getFirst().contains(SharedHelper.class.getSimpleName()));
+        notes.clear();
+        assertEquals(Map.of("mixins.lib.late.json", List.of("Selected")),
+                LateMixinQueue1710.select(classes, Set::of, "CLIENT", notes, getClass()::getClassLoader));
+        assertTrue(notes.isEmpty());
+    }
+
+    public static class SharedCallback implements LateMixinQueue1710.Loader {
+        public String getMixinConfig() { return "mixins.lib.late.json"; }
+        public List<String> getMixins(Set<String> mods) { return SharedHelper.mixins(); }
+    }
+
+    public static class SharedHelper {
+        public static List<String> mixins() { return List.of("Selected"); }
     }
 
     @Test
