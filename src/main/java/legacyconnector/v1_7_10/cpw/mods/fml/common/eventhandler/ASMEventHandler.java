@@ -1,15 +1,18 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler;
 
+import legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer;
 import org.kylebeep.legacyconnector.core.event.ReflectiveEventBus;
 
 /** A {@code @SubscribeEvent} method as an entry of an event's listener list (Forge generated a class per handler). */
 public class ASMEventHandler implements IEventListener {
     private final ReflectiveEventBus.ListenerView view;
     private final EventPriority priority;
+    public final ModContainer owner;
 
-    ASMEventHandler(ReflectiveEventBus.ListenerView view, EventPriority priority) {
+    ASMEventHandler(ReflectiveEventBus.ListenerView view, EventPriority priority, ModContainer owner) {
         this.view = view;
         this.priority = priority;
+        this.owner = owner;
     }
 
     @Override

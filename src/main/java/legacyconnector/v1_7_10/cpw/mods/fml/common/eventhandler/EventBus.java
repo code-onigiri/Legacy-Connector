@@ -1,6 +1,8 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler;
 
 import java.lang.annotation.Annotation;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.Loader;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer;
 import org.kylebeep.legacyconnector.core.event.ReflectiveEventBus;
 
 public class EventBus implements IEventExceptionHandler {
@@ -73,7 +75,7 @@ public class EventBus implements IEventExceptionHandler {
         var out = new java.util.concurrent.ConcurrentHashMap<Object, java.util.ArrayList<IEventListener>>();
         bus.delegate.listenersByOwner().forEach((owner, views) -> {
             var handlers = new java.util.ArrayList<IEventListener>();
-            for (var view : views) handlers.add(new ASMEventHandler(view, EventPriority.values()[Math.max(0, Math.min(4, 4 - view.priority()))]));
+            for (var view : views) handlers.add(bus.mcc$wrap(view, EventPriority.values()[Math.max(0, Math.min(4, 4 - view.priority()))]));
             out.put(owner, handlers);
         });
         return out;
@@ -126,6 +128,11 @@ public class EventBus implements IEventExceptionHandler {
 
     java.util.List<ReflectiveEventBus.ListenerView> mcc$listenersFor(Class<?> eventType) {
         return delegate.listenersFor(eventType);
+    }
+
+    ASMEventHandler mcc$wrap(ReflectiveEventBus.ListenerView view, EventPriority priority) {
+        ModContainer owner = view.ownerToken() instanceof ModContainer container ? container : Loader.instance().getMinecraftModContainer();
+        return new ASMEventHandler(view, priority, owner);
     }
 
     /** A listener added through an event's {@link ListenerList}, dispatched with the bus's own handlers. */

@@ -322,7 +322,9 @@ final class LegacyMixinConfigs {
     }
 
     private static boolean listsMixins(JsonObject cfg) {
-        for (String section : new String[] {"mixins", "client", "server"}) if (cfg.has(section) && cfg.get(section).isJsonArray()) return true;
+        for (String section : new String[] {"mixins", "client", "server"}) {
+            if (cfg.has(section) && cfg.get(section).isJsonArray() && cfg.getAsJsonArray(section).size() > 0) return true;
+        }
         return false;
     }
 

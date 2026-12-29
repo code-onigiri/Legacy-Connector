@@ -68,13 +68,17 @@ class CodeListedMixins1710Test implements Opcodes {
     }
 
     private Map<String, JsonObject> applied(Set<String> dropped, String... configs) {
+        return applied(dropped, "{\"package\": \"lib.mixins\"}", configs);
+    }
+
+    private Map<String, JsonObject> applied(Set<String> dropped, String json, String[] configs) {
         Map<String, ClassInfo> shim = new HashMap<>();
         for (String c : List.of("java/lang/Object", TESSELLATOR, SKULL)) shim.put(c, new ClassInfo(c, c.startsWith("java") ? null : "java/lang/Object", List.of(), ACC_PUBLIC));
         shim.get(TESSELLATOR).methods.put("draw()I", ACC_PUBLIC);
         Hierarchy h = new Hierarchy(new ShimIndex(shim), getClass().getClassLoader(), Map.of(), LegacyVersion.V1_7_10);
         for (ClassNode n : nodes.values()) h.addLocal(ClassInfo.of(n));
         Map<String, byte[]> files = new LinkedHashMap<>();
-        for (String c : configs) files.put(c, "{\"package\": \"lib.mixins\"}".getBytes(StandardCharsets.UTF_8));
+        for (String c : configs) files.put(c, json.getBytes(StandardCharsets.UTF_8));
         LegacyJar jar = new LegacyJar(Path.of("lib.jar"));
         jar.version = LegacyVersion.V1_7_10;
         LegacyMixinConfigs.apply(jar, files, nodes, h, dropped);
@@ -98,6 +102,16 @@ class CodeListedMixins1710Test implements Opcodes {
             assertFalse(n.methods.stream().anyMatch(m -> m.name.equals("change")), "the change to the game's code stays out");
         }
         assertTrue(dropped.contains(only.name.replace('/', '.')), "reported as not applied");
+    }
+
+    @Test
+    void emptyArraysStillAllowCodeListedMixins() {
+        mixin("lib/mixins/MixinSkull", SKULL, "lib/Rotating");
+        var configs = applied(new HashSet<>(), """
+                {"package":"lib.mixins","mixins":[],"client":[],"server":[]}
+                """, new String[] {"mixins.lib.early.json"});
+        assertEquals(1, configs.size());
+        assertEquals("[\"MixinSkull\"]", configs.values().iterator().next().get("mixins").toString());
     }
 
     @Test

@@ -10,8 +10,6 @@ import legacyconnector.v1_7_10.net.minecraft.world.World;
 /** Shapeless counterpart of {@link ShapedOreRecipe}; translated to {@code minecraft:crafting_shapeless}. */
 public class ShapelessOreRecipe implements IRecipe {
     private final ItemStack output;
-    public final Object[] mcc$args;
-
     // Forge's private field, read reflectively by recipe viewers.
     private final java.util.ArrayList<Object> input = new java.util.ArrayList<>();
 
@@ -25,18 +23,16 @@ public class ShapelessOreRecipe implements IRecipe {
 
     public ShapelessOreRecipe(ItemStack result, Object... recipe) {
         this.output = result.copy();
-        this.mcc$args = recipe;
         for (Object o : recipe) {
             if (o instanceof legacyconnector.v1_7_10.net.minecraft.block.Block b) input.add(new ItemStack(b, 1, 32767));
             else if (o instanceof Item it) input.add(new ItemStack(it, 1, 32767));
+            else if (o instanceof String name) input.add(OreDictionary.getOres(name));
             else input.add(OreDictionary.mcc$ingredient(o));
         }
     }
 
     public java.util.ArrayList<Object> getInput() {
-        java.util.ArrayList<Object> out = new java.util.ArrayList<>();
-        for (Object o : input) out.add(o instanceof String name ? OreDictionary.getOres(name) : o);
-        return out;
+        return input;
     }
 
     @Override
@@ -46,7 +42,7 @@ public class ShapelessOreRecipe implements IRecipe {
 
     @Override
     public int getRecipeSize() {
-        return mcc$args.length;
+        return input.size();
     }
 
     @Override
@@ -54,25 +50,27 @@ public class ShapelessOreRecipe implements IRecipe {
         return output;
     }
 
-    private java.util.List<Object> mcc$resolved;
+    private final java.util.Map<String, java.util.List<ItemStack>> mcc$resolved = new java.util.HashMap<>();
     private long mcc$resolvedAt = -1;
 
-    /** {@link #getInput()} for matching, kept while the ore dictionary is unchanged (see {@link ShapedOreRecipe}). */
-    private java.util.List<Object> mcc$resolved() {
+    private synchronized java.util.ArrayList<Object> mcc$required() {
         long stamp = OreDictionary.mcc$stamp();
-        java.util.List<Object> list = mcc$resolved;
-        if (list == null || mcc$resolvedAt != stamp) {
-            list = java.util.Collections.unmodifiableList(getInput());
-            mcc$resolved = list;
+        if (mcc$resolvedAt != stamp) {
+            mcc$resolved.clear();
             mcc$resolvedAt = stamp;
         }
-        return list;
+        java.util.ArrayList<Object> required = new java.util.ArrayList<>(input.size());
+        for (Object ingredient : input) {
+            String name = ingredient instanceof String s ? s : OreDictionary.oreNameOf(ingredient);
+            required.add(name == null ? ingredient : mcc$resolved.computeIfAbsent(name, OreDictionary::getOres));
+        }
+        return required;
     }
 
     /** Forge's matching (see {@link ShapedOreRecipe#matches}): every non-empty slot must use up one distinct ingredient, none may be left over. */
     @Override
     public boolean matches(InventoryCrafting inv, World world) {
-        java.util.ArrayList<Object> required = new java.util.ArrayList<>(mcc$resolved());
+        java.util.ArrayList<Object> required = mcc$required();
         for (int i = 0; i < inv.getSizeInventory(); i++) {
             ItemStack slot = inv.getStackInSlot(i);
             if (slot == null) continue;

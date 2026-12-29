@@ -12,6 +12,8 @@ import org.kylebeep.legacyconnector.v1_7_10.client.ClientGui;
 /** {@code Minecraft.getMinecraft()} as a view over the modern client. Changing fields are phantoms with accessors. */
 public class Minecraft {
     private static final Minecraft INSTANCE = new Minecraft();
+
+    public volatile Thread mcThread;
     /**
      * The game's static instance under its own name: mods read it by field position (1.2.5's ModLoader.getMinecraftInstance took field
      * 1, and GuiAPI and AudioMod copied it), which {@code LegacyFieldOrder} answers by name.
@@ -170,6 +172,9 @@ public class Minecraft {
     }
 
     public static Minecraft getMinecraft() {
+        if (INSTANCE.mcThread == null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            INSTANCE.mcThread = Thread.currentThread();
+        }
         return INSTANCE;
     }
 
