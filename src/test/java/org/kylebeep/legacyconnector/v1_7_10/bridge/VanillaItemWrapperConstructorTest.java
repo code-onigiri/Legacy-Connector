@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import legacyconnector.v1_7_10.net.minecraft.init.Blocks;
 import legacyconnector.v1_7_10.net.minecraft.item.Item;
+import legacyconnector.v1_7_10.net.minecraft.item.ItemBlock;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -32,7 +33,7 @@ class VanillaItemWrapperConstructorTest {
 
     @Test
     void aBlockItemWithoutAnItemMappingUsesItsFlattenedBlockVariant() {
-        var slab = Item.getItemFromBlock(Blocks.double_stone_slab);
+        var slab = new ItemBlock(new VanillaInfo("minecraft:unmapped_double_stone_slab", 43, null), Blocks.double_stone_slab);
         var stack = new ItemStack(slab, 2, 1);
         assertSame(Items.SANDSTONE_SLAB, stack.mcc$modern().getItem());
         assertSame(slab, stack.getItem());
