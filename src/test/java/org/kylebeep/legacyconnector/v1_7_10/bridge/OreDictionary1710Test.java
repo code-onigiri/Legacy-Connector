@@ -7,7 +7,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
+import legacyconnector.v1_7_10.net.minecraftforge.common.MinecraftForge;
 import legacyconnector.v1_7_10.net.minecraftforge.oredict.OreDictionary;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -97,5 +99,39 @@ class OreDictionary1710Test {
         int id = OreDictionary.getOreID("testLookupSubListAddAll");
         backing("testLookupSubListAddAll").subList(0, 0).addAll(List.of(replacement));
         assertTrue(has(replacement, id));
+    }
+
+    @Test
+    void nestedDrainKeepsPendingFlagSetUntilOuterRegistrationFinishes() throws Exception {
+        String first = "testLookupPendingFirst";
+        String second = "testLookupPendingSecond";
+        ItemStack ore = stack(Items.NETHER_STAR, 0);
+        var pending = OreDictionary.class.getDeclaredField("PENDING");
+        pending.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        List<Object[]> queue = (List<Object[]>) pending.get(null);
+        var hasPending = OreDictionary.class.getDeclaredField("hasPending");
+        hasPending.setAccessible(true);
+        var flags = new ArrayList<Boolean>();
+        var listener = new Object() {
+            @SubscribeEvent
+            public void onOreRegistered(OreDictionary.OreRegisterEvent event) throws IllegalAccessException {
+                if (event.Name.equals(first)) flags.add(hasPending.getBoolean(null));
+            }
+        };
+
+        MinecraftForge.EVENT_BUS.register(listener);
+        try {
+            queue.add(new Object[] {first, ore});
+            queue.add(new Object[] {second, ore});
+            hasPending.setBoolean(null, true);
+
+            assertTrue(has(ore, OreDictionary.getOreID(first)));
+            assertTrue(has(ore, OreDictionary.getOreID(second)));
+            assertEquals(List.of(true), flags);
+            assertFalse(hasPending.getBoolean(null));
+        } finally {
+            MinecraftForge.EVENT_BUS.unregister(listener);
+        }
     }
 }

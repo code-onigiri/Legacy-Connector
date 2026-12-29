@@ -28,6 +28,7 @@ public class OreDictionary {
     /** Registrations of stacks whose block had no item yet (see {@link #drainPending}). */
     private static final List<Object[]> PENDING = new ArrayList<>();
     private static volatile boolean hasPending;
+    private static int drainingDepth;
 
     public static final int WILDCARD_VALUE = Short.MAX_VALUE;
     private static final List<String> idToName = new ArrayList<>();
@@ -441,7 +442,11 @@ public class OreDictionary {
     private static void drainPending() {
         if (!hasPending) return;
         synchronized (OreDictionary.class) {
-            if (PENDING.isEmpty()) return;
+            if (PENDING.isEmpty()) {
+                if (drainingDepth == 0) hasPending = false;
+                return;
+            }
+            drainingDepth++;
             try {
                 for (Object[] e : new ArrayList<>(PENDING)) {
                     ItemStack stack = (ItemStack) e[1];
@@ -450,7 +455,7 @@ public class OreDictionary {
                     registerOre((String) e[0], stack);
                 }
             } finally {
-                hasPending = !PENDING.isEmpty();
+                if (--drainingDepth == 0) hasPending = !PENDING.isEmpty();
             }
         }
     }
