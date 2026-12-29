@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.kylebeep.legacyconnector.loader.LegacyJar;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
