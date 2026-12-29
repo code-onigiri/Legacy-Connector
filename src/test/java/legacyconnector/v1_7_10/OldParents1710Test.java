@@ -15,7 +15,6 @@ import legacyconnector.v1_7_10.net.minecraft.command.ICommand;
 import legacyconnector.v1_7_10.net.minecraft.command.ICommandSender;
 import legacyconnector.v1_7_10.net.minecraft.init.Items;
 import legacyconnector.v1_7_10.net.minecraft.inventory.InventoryCrafting;
-import legacyconnector.v1_7_10.net.minecraft.item.Item;
 import legacyconnector.v1_7_10.net.minecraft.item.ItemStack;
 import legacyconnector.v1_7_10.net.minecraft.world.biome.BiomeGenBase;
 import legacyconnector.v1_7_10.net.minecraftforge.event.entity.living.LivingDropsEvent;
@@ -107,7 +106,8 @@ class OldParents1710Test {
 
     @Test void deprecatedItemNamespaceDoesNotOverrideTheRegisteringMod() {
         var previous = LoadController.mcc$active();
-        var item = new Item();
+        var item = GameRegistry.findItem("minecraft", "brush");
+        assertNotNull(item);
         try {
             LoadController.mcc$setActive(testOwner());
             GameRegistry.registerItem(item, "registered_item", "unrelated");

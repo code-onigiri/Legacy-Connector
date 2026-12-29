@@ -47,7 +47,7 @@ public class ListenerList {
                 out.add(p);
                 current = p;
             }
-            out.add(view.owner() instanceof IEventListener direct ? direct : bus.mcc$wrap(view, p));
+            out.add(view.owner() instanceof IEventListener direct ? direct : new ASMEventHandler(view, p));
         }
         return out.toArray(new IEventListener[0]);
     }

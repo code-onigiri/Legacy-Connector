@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.eventhandler;
 
+import legacyconnector.v1_7_10.cpw.mods.fml.common.Loader;
 import legacyconnector.v1_7_10.cpw.mods.fml.common.ModContainer;
 import org.kylebeep.legacyconnector.core.event.ReflectiveEventBus;
 
@@ -9,10 +10,10 @@ public class ASMEventHandler implements IEventListener {
     private final EventPriority priority;
     public final ModContainer owner;
 
-    ASMEventHandler(ReflectiveEventBus.ListenerView view, EventPriority priority, ModContainer owner) {
+    ASMEventHandler(ReflectiveEventBus.ListenerView view, EventPriority priority) {
         this.view = view;
         this.priority = priority;
-        this.owner = owner;
+        this.owner = view.ownerToken() instanceof ModContainer container ? container : Loader.instance().getMinecraftModContainer();
     }
 
     @Override
