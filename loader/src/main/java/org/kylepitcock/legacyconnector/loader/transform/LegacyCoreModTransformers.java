@@ -253,7 +253,7 @@ public final class LegacyCoreModTransformers {
             Class<?> lclClass = apiLoader.loadClass("net.minecraft.launchwrapper.LaunchClassLoader");
             LegacyVersion renameVersion = api == LegacyVersion.V1_6_4 ? coremods.get(0).version : null;
             lclClass.getField("mcc$definer").set(null, (UnaryOperator<byte[]>) b -> {
-                byte[] transformed = CoremodPresenceProbe.rewrite(forwardRenames(modernizeApi(DependencyLoaderStubs.applyToBytes(b)), renameVersion));
+                byte[] transformed = CoremodPresenceProbe.rewrite(forwardRenames(modernizeApi(DependencyLoaderStubs.applyToBytes(b), api == LegacyVersion.V1_7_10), renameVersion));
                 return captureMixinRequests && captureClass.test(new ClassReader(transformed).getClassName())
                         ? StagedMixinRegistrations.redirect(transformed) : transformed;
             });
@@ -1201,29 +1201,43 @@ public final class LegacyCoreModTransformers {
      * pass hooked every class of the JVM). A ByteBuddy agent installer is left alone: the system class loader runs it.
      */
     static byte[] coremodPassRedirects(byte[] bytes) {
+        return coremodPassRedirects(bytes, false);
+    }
+
+    static byte[] coremodPassRedirects(byte[] bytes, boolean filterMixins) {
         try {
             String text = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
             boolean reflect = text.contains("java/lang/reflect/Method");
             boolean instrument = text.contains("java/lang/instrument/Instrumentation");
-            if (!reflect && !instrument) return bytes;
+            if (!reflect && !instrument && !(filterMixins && text.contains("org/spongepowered/asm/mixin/Mixins"))) return bytes;
             org.objectweb.asm.tree.ClassNode node = new org.objectweb.asm.tree.ClassNode();
             new ClassReader(bytes).accept(node, 0);
             if (JavaCompatRedirects.runsOutsideTheGame(node.name) || node.name.startsWith(COMPAT_JDK)) return bytes;
             boolean changed = false;
             for (org.objectweb.asm.tree.MethodNode m : node.methods) {
                 for (var insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-                    if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode call) || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESPECIAL
-                            || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESTATIC) continue;
+                    if (!(insn instanceof org.objectweb.asm.tree.MethodInsnNode call)) continue;
+                    if (filterMixins && LegacyMixinConfigs.isRegistration(call)) {
+                        var discard = new org.objectweb.asm.tree.InsnNode(org.objectweb.asm.Type.getArgumentTypes(call.desc).length == 1
+                                ? org.objectweb.asm.Opcodes.POP : org.objectweb.asm.Opcodes.POP2);
+                        m.instructions.set(call, discard);
+                        insn = discard;
+                        changed = true;
+                        continue;
+                    }
+                    if (call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESPECIAL || call.getOpcode() == org.objectweb.asm.Opcodes.INVOKESTATIC) continue;
                     String target = null;
+                    String method = call.name;
                     if (call.owner.equals("java/lang/reflect/Method") && call.name.equals("invoke")
                             && call.desc.equals("(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;")) {
                         target = COMPAT_JDK + "ModuleReaders";
+                        if (filterMixins) method = "invokeFilteringMixins";
                     } else if (call.owner.equals("java/lang/instrument/Instrumentation")
                             && (call.name.equals("addTransformer") || call.name.equals("removeTransformer"))) {
                         target = COMPAT_JDK + "InstrumentationCompat";
                     }
                     if (target == null) continue;
-                    var replacement = new org.objectweb.asm.tree.MethodInsnNode(org.objectweb.asm.Opcodes.INVOKESTATIC, target, call.name,
+                    var replacement = new org.objectweb.asm.tree.MethodInsnNode(org.objectweb.asm.Opcodes.INVOKESTATIC, target, method,
                             "(L" + call.owner + ";" + call.desc.substring(1), false);
                     m.instructions.set(call, replacement);
                     insn = replacement;
@@ -1366,12 +1380,12 @@ public final class LegacyCoreModTransformers {
     }
 
     /** Classes of coremods compiled against ASM 5 use names ASM 9 replaced, and JDK classes removed since Java 8 (see {@link LegacyRemapper#JDK_RELOCATIONS}). */
-    private static byte[] modernizeApi(byte[] bytes) {
+    private static byte[] modernizeApi(byte[] bytes, boolean filterMixins) {
         bytes = mixinRelocatedAsm(bytes);
         bytes = CoremodPatches.apply(bytes);
         bytes = LegacyAsmVisitorApi.upgrade(bytes);
         bytes = guavaCalls(bytes);
-        bytes = coremodPassRedirects(bytes);
+        bytes = coremodPassRedirects(bytes, filterMixins);
         bytes = AsmNodeCompat.apply(bytes);
         bytes = AsmVisitorCompat.apply(bytes);
         Map<String, String> renames = new HashMap<>();

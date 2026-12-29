@@ -326,18 +326,22 @@ final class LegacyMixinConfigs {
                     boot.owner = "org/kylepitcock/legacyconnector/mixinplugin/LegacyMixinRegistration";
                     continue;
                 }
-                if (!(insn instanceof MethodInsnNode call) || call.getOpcode() != Opcodes.INVOKESTATIC
-                        || !call.owner.equals("org/spongepowered/asm/mixin/Mixins")) continue;
-                String argument;
-                if (call.name.equals("addConfiguration")) argument = "Ljava/lang/String;";
-                else if (call.name.equals("addConfigurations")) argument = "[Ljava/lang/String;";
-                else continue;
-                if (call.desc.equals("(" + argument + ")V")
-                        || call.desc.equals("(" + argument + "Lorg/spongepowered/asm/mixin/extensibility/IMixinConfigSource;)V")) {
+                if (insn instanceof MethodInsnNode call && isRegistration(call)) {
                     call.owner = "org/kylepitcock/legacyconnector/mixinplugin/LegacyMixinRegistration";
                 }
             }
         }
+    }
+
+    static boolean isRegistration(MethodInsnNode call) {
+        if (call.getOpcode() != Opcodes.INVOKESTATIC || !call.owner.equals("org/spongepowered/asm/mixin/Mixins")) return false;
+        String argument = switch (call.name) {
+            case "addConfiguration" -> "Ljava/lang/String;";
+            case "addConfigurations" -> "[Ljava/lang/String;";
+            default -> null;
+        };
+        return argument != null && (call.desc.equals("(" + argument + ")V")
+                || call.desc.equals("(" + argument + "Lorg/spongepowered/asm/mixin/extensibility/IMixinConfigSource;)V"));
     }
 
     /** ASM relocates annotation class literals, but member selectors store JVM descriptors as ordinary strings. */
