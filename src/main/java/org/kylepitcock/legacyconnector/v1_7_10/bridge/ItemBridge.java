@@ -1400,6 +1400,10 @@ public final class ItemBridge {
             }
             net.minecraft.world.item.Item fixed = fixedModern(info, meta);
             net.minecraft.world.item.Item modern = fixed != null ? fixed : vanillaItem(info.legacyName(), item.getHasSubtypes() ? meta : 0);
+            if (modern == Items.AIR && item instanceof ItemBlock blockItem && blockItem.mcc$block() != null) {
+                var blockForm = BlockBridge.toModern(blockItem.mcc$block(), meta).getBlock().asItem();
+                if (blockForm != Items.AIR) modern = blockForm;
+            }
             var stack = new net.minecraft.world.item.ItemStack(modern, count);
             if (modern instanceof net.minecraft.world.item.MapItem) {
                 // a filled map's legacy damage is its map id; the wildcard reads back as itself
