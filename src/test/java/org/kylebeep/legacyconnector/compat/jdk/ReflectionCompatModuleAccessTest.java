@@ -16,6 +16,17 @@ class ReflectionCompatModuleAccessTest {
     @TempDir Path temp;
 
     @Test
+    void stagingFiltersOnlyMixinRegistrationsAndChecksReflectiveArguments() throws Exception {
+        Class<?> mixins = Class.forName("org.spongepowered.asm.mixin.Mixins", false, getClass().getClassLoader());
+        Method add = mixins.getMethod("addConfiguration", String.class);
+        Method addAll = mixins.getMethod("addConfigurations", String[].class);
+        assertEquals(null, ModuleReaders.invokeFilteringMixins(add, null, "missing.json"));
+        assertEquals(null, ModuleReaders.invokeFilteringMixins(addAll, null, (Object) new String[0]));
+        assertThrows(IllegalArgumentException.class, () -> ModuleReaders.invokeFilteringMixins(add, null, 123));
+        assertEquals("OK", ModuleReaders.invokeFilteringMixins(String.class.getMethod("toUpperCase", java.util.Locale.class), "ok", java.util.Locale.ROOT));
+    }
+
+    @Test
     void methodOnPackagePrivateClassInUnexportedDependencyModuleCanBeInvoked() throws Exception {
         Path source = temp.resolve("source");
         Path classes = temp.resolve("classes");
