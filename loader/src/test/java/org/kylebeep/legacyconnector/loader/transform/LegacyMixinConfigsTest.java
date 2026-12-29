@@ -246,13 +246,13 @@ class LegacyMixinConfigsTest implements Opcodes {
     }
 
     @Test
-    void mixinOnAVanillaClassTheShimDoesNotHaveIsDroppedAndTheConfigStays() {
+    void mixinOnAVanillaClassTheShimDoesNotHaveIsDroppedAndTheConfigIsRemoved() {
         ClassNode mx = mixin("mod/mixin/WorldMixin", "java/lang/Object", "net/minecraft/world/World");
         LegacyJar jar = new LegacyJar(Path.of("m.jar"));
         Map<String, byte[]> other = files("mixins.m.json", config("mod.mixin", List.of("WorldMixin"), null, null));
         List<String> notes = LegacyMixinConfigs.apply(jar, other, Map.of(mx.name, mx), hierarchy());
         assertTrue(jar.mixinConfigResources.isEmpty());
-        assertTrue(other.containsKey("mixins.m.json"));
+        assertFalse(other.containsKey("mixins.m.json"));
         assertEquals(1, notes.size());
         assertTrue(notes.get(0).contains("none of its 1 mixin(s)"), notes.get(0));
     }

@@ -246,7 +246,11 @@ public class Loader {
     }
 
     public List<ModContainer> getActiveModList() {
-        return getModList();
+        return modController.getActiveModList();
+    }
+
+    public static <T> List<T> mcc$order(List<T> mods, java.util.function.Function<? super T, ?> containerOf) {
+        return INSTANCE.modController.mcc$order(mods, containerOf);
     }
 
     private static final Map<String, ModContainer> PSEUDO = new java.util.concurrent.ConcurrentHashMap<>();

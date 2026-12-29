@@ -281,6 +281,10 @@ public final class LegacyLifecycle {
         }
     }
 
+    private static List<LegacyModRecord> activeOrder(List<LegacyModRecord> mods) {
+        return legacyconnector.v1_7_10.cpw.mods.fml.common.Loader.mcc$order(mods, m -> m.platformData);
+    }
+
     private static void runPhases(List<LegacyModRecord> mods, long start) {
         loading = true;
 
@@ -292,6 +296,7 @@ public final class LegacyLifecycle {
         eachPlatform("the coremods' preInit after the mods", p -> p.coreModPhase("preInitDone"));
         LoadSteps.step("1.7.10", "reading the blocks' properties again", org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter::refreshAll);
         registryEvents(LegacyMods.platforms());
+        mods = activeOrder(mods);
         eachPlatform("the coremods' init", p -> p.coreModPhase("init"));
         phase(mods, "init", m -> LegacyMods.platform(m.version).init(m));
         eachPlatform("the coremods' init after the mods", p -> p.coreModPhase("initDone"));
@@ -353,7 +358,7 @@ public final class LegacyLifecycle {
         // A failed startup resource reload can repeat common setup. Legacy FML loadComplete is a one-shot
         // lifecycle phase, and repeating callbacks can duplicate registrations or corrupt mod state.
         if (!LOAD_COMPLETE_STARTED.compareAndSet(false, true)) return;
-        List<LegacyModRecord> now = new ArrayList<>(LegacyMods.ordered());
+        List<LegacyModRecord> now = new ArrayList<>(activeOrder(LegacyMods.ordered()));
         now.removeAll(DEFERRED);
         phase(now, "loadComplete", m -> LegacyMods.platform(m.version).loadComplete(m));
         if (!LegacyMods.isEmpty() || !org.kylebeep.legacyconnector.v1_20_1.Forge1201Runtime.modIds().isEmpty()) org.kylebeep.legacyconnector.api.internal.AddonHost.enter(org.kylebeep.legacyconnector.api.LegacyPhase.LOAD_COMPLETE);
