@@ -20,6 +20,7 @@ import org.kylebeep.legacyconnector.loader.LegacyJar;
 import org.kylebeep.legacyconnector.loader.LegacyVersion;
 import org.kylebeep.legacyconnector.loader.shim.ClassInfo;
 import org.kylebeep.legacyconnector.loader.shim.ShimIndex;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
@@ -68,6 +69,10 @@ class CodeListedMixins1710Test implements Opcodes {
     }
 
     private Map<String, JsonObject> applied(Set<String> dropped, String... configs) {
+        return applied(dropped, Map.of(), configs);
+    }
+
+    private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected, String... configs) {
         Map<String, ClassInfo> shim = new HashMap<>();
         for (String c : List.of("java/lang/Object", TESSELLATOR, SKULL)) shim.put(c, new ClassInfo(c, c.startsWith("java") ? null : "java/lang/Object", List.of(), ACC_PUBLIC));
         shim.get(TESSELLATOR).methods.put("draw()I", ACC_PUBLIC);
@@ -77,10 +82,36 @@ class CodeListedMixins1710Test implements Opcodes {
         for (String c : configs) files.put(c, "{\"package\": \"lib.mixins\"}".getBytes(StandardCharsets.UTF_8));
         LegacyJar jar = new LegacyJar(Path.of("lib.jar"));
         jar.version = LegacyVersion.V1_7_10;
-        LegacyMixinConfigs.apply(jar, files, nodes, h, dropped);
+        LegacyMixinConfigs.apply(jar, files, nodes, h, dropped, java.util.function.UnaryOperator.identity(),
+                LegacyModSet.of(id -> false, List.of(), null), null, new HashSet<>(), selected);
         Map<String, JsonObject> out = new LinkedHashMap<>();
         for (String c : jar.mixinConfigResources) out.put(c, new Gson().fromJson(new String(files.get(c), StandardCharsets.UTF_8), JsonObject.class));
         return out;
+    }
+
+    @Test
+    void unreadableClassesDoNotAbortLateMixinDiscovery() {
+        var writer = new ClassWriter(0);
+        writer.visit(0xffff, ACC_PUBLIC, "lib/NewerClass", null, "java/lang/Object", null);
+        writer.visitEnd();
+        var notes = new ArrayList<String>();
+        assertTrue(LateMixinQueue1710.select(Map.of("lib/NewerClass", writer.toByteArray()), () -> {
+            throw new AssertionError("No callback should have been selected");
+        }, "CLIENT", notes).isEmpty());
+        assertTrue(notes.isEmpty());
+    }
+
+    @Test
+    void aLateLoaderCanSelectAMixinOnAnotherMod() {
+        type("other/Target", ACC_PUBLIC);
+        mixin("lib/mixins/Selected", "other/Target", null);
+        mixin("lib/mixins/Unselected", "other/Target", null);
+        String config = "mixins.lib.late.json";
+        var dropped = new HashSet<String>();
+        assertTrue(applied(dropped, config).isEmpty());
+        assertTrue(applied(dropped, Map.of(config, List.of()), config).isEmpty());
+        var translated = applied(dropped, Map.of(config, List.of("Selected")), config);
+        assertEquals("[\"Selected\"]", translated.values().iterator().next().get("mixins").toString());
     }
 
     @Test

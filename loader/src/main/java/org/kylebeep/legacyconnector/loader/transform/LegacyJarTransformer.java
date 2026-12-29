@@ -683,13 +683,17 @@ public final class LegacyJarTransformer {
             // a jar that could not be read has no answer that a later launch could give again
             case SetAnswersHosted.SELF -> scanned.containsKey(jar) ? scanned.get(jar) + "/" + TranslationDeps.digest(org.kylebeep.legacyconnector.loader.JarFacts.of(jar)) : "unread " + System.nanoTime();
             case SetAnswersHosted.PRESENT -> String.valueOf(presentMods.getOrDefault(version, java.util.Set.of()).contains(question));
-            case SetAnswersHosted.MOD -> modSet(version).answer(question);
+            case SetAnswersHosted.MOD -> "*late-mixin-ids*".equals(question) ? lateMixinIds(modSet(version)) : modSet(version).answer(question);
             case SetAnswersHosted.ELSEWHERE -> String.valueOf(bundledByOtherVersions.getOrDefault(version, java.util.Set.of()).contains(question));
             case SetAnswersHosted.LIBRARIES -> librariesOf(java.util.Set.of(question.split(",")));
             case SetAnswersHosted.COREMOD_ADDED -> CoremodAdditionMixins.interfaceAdditions(question);
             case SetAnswersHosted.MIXINS -> decisionsOf(mixinDecisions == null ? null : mixinDecisions.apply(jar, modSet(version)));
             default -> crossVersionFit.answer(kind, question);
         };
+    }
+
+    private static String lateMixinIds(LegacyModSet mods) {
+        return TranslationDeps.digest(new java.util.TreeSet<>(mods.legacyIds()).toString());
     }
 
     private String librariesOf(java.util.Set<String> ids) {
@@ -1337,7 +1341,13 @@ public final class LegacyJarTransformer {
             LegacyModSet mods = modSet(version).recorded();
             MixinQueue.Decisions own = mixinDecisions == null || version != LegacyVersion.V1_12_2 ? null : mixinDecisions.apply(jar, mods);
             if (mixinDecisions != null && version == LegacyVersion.V1_12_2) TranslationDeps.record(SetAnswersHosted.MIXINS, "", () -> decisionsOf(own));
-            result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map, mods, own, reducedMixins));
+            var selected = version == LegacyVersion.V1_7_10
+                    ? LateMixinQueue1710.select(classes, () -> {
+                        TranslationDeps.record(SetAnswersHosted.MOD, "*late-mixin-ids*", () -> lateMixinIds(mods));
+                        return mods.legacyIds();
+                    }, side, result.notes)
+                    : Map.<String, List<String>>of();
+            result.notes.addAll(LegacyMixinConfigs.apply(jar, outResources, nodes, hierarchy, droppedMixins, remapper::map, mods, own, reducedMixins, selected));
             for (String name : reducedMixins) outClasses.put(name + ".class", bytes(nodes.get(name)));
             java.util.Set<String> withoutHandlers = new java.util.HashSet<>(droppedMixins);
             withoutHandlers.addAll(reducedMixins);

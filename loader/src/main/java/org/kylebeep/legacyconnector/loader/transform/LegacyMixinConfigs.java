@@ -80,6 +80,12 @@ final class LegacyMixinConfigs {
     /** As above; {@code own}: what the mod's own code answered about its configs and mixins ({@link MixinQueue}), null when it was not asked. */
     static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
             java.util.function.UnaryOperator<String> classMap, LegacyModSet mods, MixinQueue.Decisions own, java.util.Set<String> reducedOut) {
+        return apply(jar, other, nodes, hierarchy, droppedOut, classMap, mods, own, reducedOut, Map.of());
+    }
+
+    static List<String> apply(LegacyJar jar, Map<String, byte[]> other, Map<String, ClassNode> nodes, Hierarchy hierarchy, java.util.Set<String> droppedOut,
+            java.util.function.UnaryOperator<String> classMap, LegacyModSet mods, MixinQueue.Decisions own, java.util.Set<String> reducedOut,
+            Map<String, List<String>> selected) {
         List<String> notes = new ArrayList<>();
         List<MixinToggleConfigs.Group> toggleGroups = MixinToggleConfigs.scan(nodes.values());
         Map<String, Boolean> toggled = toggleGroups.isEmpty() ? Map.of() : MixinToggleConfigs.decide(toggleGroups, mods);
@@ -142,7 +148,11 @@ final class LegacyMixinConfigs {
                 // which mixin classes of the jar apply: a mixin whose superclass is a mixin that does not apply cannot apply either (Mixin
                 // fails the whole target class, and a failed super call is a fatal transformer error)
                 java.util.Set<String> mixinClasses = new java.util.HashSet<>(), ok = new java.util.HashSet<>(), reduced = new java.util.TreeSet<>();
-                if (cfg.has("plugin") && namesMixins(cfg, nodes)) addPluginMixins(cfg, pkg, nodes, listedAnywhere);
+                if (selected.containsKey(name)) {
+                    JsonArray mixins = cfg.has("mixins") && cfg.get("mixins").isJsonArray() ? cfg.getAsJsonArray("mixins") : new JsonArray();
+                    for (String mixin : selected.get(name).stream().distinct().toList()) mixins.add(mixin);
+                    cfg.add("mixins", mixins);
+                } else if (cfg.has("plugin") && namesMixins(cfg, nodes)) addPluginMixins(cfg, pkg, nodes, listedAnywhere);
                 else if (!listsMixins(cfg)) addCodeListed(cfg, pkg, nodes, hierarchy, listedAnywhere);
                 for (String section : new String[] {"mixins", "client", "server"}) {
                     if (!cfg.has(section) || !cfg.get(section).isJsonArray()) continue;

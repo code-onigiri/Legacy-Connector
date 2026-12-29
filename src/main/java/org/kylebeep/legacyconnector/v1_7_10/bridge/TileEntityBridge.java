@@ -116,6 +116,7 @@ public final class TileEntityBridge {
     }
 
     public static synchronized void addAlias(String alias, String id) {
+        if (alias == null) return;
         Class<? extends TileEntity> cls = BY_ID.get(id);
         if (cls == null) return;
         BY_ID.putIfAbsent(alias, cls);

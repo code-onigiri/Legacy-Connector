@@ -29,6 +29,16 @@ class TileEntityCreationTest {
     }
 
     @Test
+    void nullAlternativesDoNotPreventRegisteringTheTileAndItsOtherAliases() {
+        legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry
+                .registerTileEntityWithAlternatives(AliasTile.class, "test:aliased_tile", null, "test:old_tile");
+        assertInstanceOf(AliasTile.class, TileEntityBridge.create("test:aliased_tile"));
+        assertInstanceOf(AliasTile.class, TileEntityBridge.create("test:old_tile"));
+    }
+
+    private static class AliasTile extends TileEntity {}
+
+    @Test
     void loadingStillReadsTheSavedState() {
         NBTTagCompound tag = new NBTTagCompound();
         tag.setString("id", "test:packet_only");

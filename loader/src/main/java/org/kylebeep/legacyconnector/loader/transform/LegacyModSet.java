@@ -16,6 +16,7 @@ public final class LegacyModSet {
 
     private final Predicate<String> present;
     private final Map<String, Known> known = new HashMap<>();
+    private final java.util.Set<String> legacyIds = new java.util.LinkedHashSet<>();
 
     private LegacyModSet(Predicate<String> present) {
         this.present = present;
@@ -29,7 +30,10 @@ public final class LegacyModSet {
             out.known.put("forge", new Known("Minecraft Forge", null));
             out.known.put("fml", new Known("Forge Mod Loader", null));
         }
-        for (LegacyModDecl m : mods) if (m.legacyId != null) out.known.putIfAbsent(key(m.legacyId), new Known(m.name, m.version));
+        for (LegacyModDecl m : mods) if (m.legacyId != null) {
+            out.known.putIfAbsent(key(m.legacyId), new Known(m.name, m.version));
+            out.legacyIds.add(m.legacyId);
+        }
         return out;
     }
 
@@ -39,8 +43,13 @@ public final class LegacyModSet {
     LegacyModSet recorded() {
         LegacyModSet out = new LegacyModSet(present);
         out.known.putAll(known);
+        out.legacyIds.addAll(legacyIds);
         out.recorded = true;
         return out;
+    }
+
+    java.util.Set<String> legacyIds() {
+        return legacyIds.stream().filter(present).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     /** Everything this set can say about a mod. */
