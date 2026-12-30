@@ -51,6 +51,16 @@ class StandInWorldTest {
     }
 
     @Test
+    void anOfflineClientPreviewPlayerRetainsItsProfileAndInventory() {
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Preview");
+        var player = legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer.mcc$standIn(null, profile);
+        assertSame(profile, player.getGameProfile());
+        assertSame(player, player.getInventory().player);
+        assertTrue(player.getInventory().isEmpty());
+        assertEquals(20, player.getFoodData().getFoodLevel());
+    }
+
+    @Test
     void theChunkKeepsTheBlocks() {
         StandIn world = new StandIn();
         assertTrue(world.setBlock(3, 70, 5, Blocks.stone, 2, 3));

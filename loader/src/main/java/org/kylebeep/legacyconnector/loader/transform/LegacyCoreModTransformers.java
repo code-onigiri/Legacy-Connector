@@ -80,6 +80,10 @@ public final class LegacyCoreModTransformers {
     /** Asks the mods of this set which of their mixins apply; null for an empty set and versions other than 1.12.2. */
     public MixinQueue mixinQueue() { return mixinQueue; }
 
+    private ClassLoader lateMixinLibraries;
+
+    public ClassLoader lateMixinLibraries() { return lateMixinLibraries; }
+
     /** The classes this set's frame computations merge (its own launch class loader); null for an empty set. */
     private CompatClassWriter.Frames frames;
 
@@ -286,8 +290,9 @@ public final class LegacyCoreModTransformers {
             List<StaticRegistration> found = staticTransformerRegistrations(j.path);
             if (!found.isEmpty()) selfRegistered.put(j, found);
         }
-        if (coremods.isEmpty() && selfRegistered.isEmpty()) return empty();
-        LegacyVersion lead = (coremods.isEmpty() ? selfRegistered.keySet().iterator().next() : coremods.get(0)).version;
+        boolean noTransformers = coremods.isEmpty() && selfRegistered.isEmpty();
+        if (noTransformers && (api != LegacyVersion.V1_7_10 || side == null || selectedLibraries == null || legacy.isEmpty())) return empty();
+        LegacyVersion lead = noTransformers ? api : (coremods.isEmpty() ? selfRegistered.keySet().iterator().next() : coremods.get(0)).version;
         LegacyStdout.install(); // their raw prints become log lines, as under FML (launchers read the console as log events)
         try {
             Path apiJar = cacheDir.resolve(apiJarName(api));
@@ -362,6 +367,12 @@ public final class LegacyCoreModTransformers {
             blackboard.putIfAbsent("TweakClasses", new java.util.ArrayList<String>());
             blackboard.putIfAbsent("Tweaks", new java.util.ArrayList<Object>());
             blackboard.putIfAbsent("ArgumentList", new java.util.ArrayList<String>());
+
+            if (noTransformers) {
+                var result = empty();
+                result.lateMixinLibraries = lcl;
+                return result;
+            }
 
             if (api == LegacyVersion.V1_12_2) MixinQueue.loading(legacy, api.id());
             Class<?> pluginType = apiLoader.loadClass(fmlPkg + ".relauncher.IFMLLoadingPlugin");
@@ -612,6 +623,7 @@ public final class LegacyCoreModTransformers {
             result.gameUrls = apiLoader;
             result.fmlRemapper = apiLoader.loadClass(remapperClass(api));
             result.shimClasses = fml instanceof ShimLoader shim ? shim : null;
+            if (api == LegacyVersion.V1_7_10) result.lateMixinLibraries = lcl;
             if (api == LegacyVersion.V1_12_2) {
                 @SuppressWarnings("unchecked")
                 UnaryOperator<byte[]> definer = (UnaryOperator<byte[]>) lclClass.getField("mcc$definer").get(null);

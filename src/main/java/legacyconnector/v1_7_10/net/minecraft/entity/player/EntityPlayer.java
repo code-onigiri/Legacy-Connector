@@ -129,8 +129,19 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
      * which breaks blocks and fires events as a player): backed by NeoForge's fake player of that profile.
      */
     public EntityPlayer(World world, GameProfile profile) {
-        this(mcc$fakeFor(world, profile));
-        mcc$madeByMod();
+        this(world, profile, org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding());
+    }
+
+    private EntityPlayer(World world, GameProfile profile, net.minecraft.world.entity.Entity bound) {
+        this(bound instanceof Player player ? player : mcc$fakeFor(world, profile));
+        if (bound instanceof Player) return;
+        if (mcc$entity instanceof net.neoforged.neoforge.common.util.FakePlayer) {
+            mcc$madeByMod();
+        } else {
+            mcc$set$worldObj(this, world);
+            org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.bind(this, mcc$entity);
+            mcc$fireConstructing();
+        }
     }
 
     /**
@@ -142,14 +153,15 @@ public abstract class EntityPlayer extends EntityLivingBase implements legacycon
     }
 
     private static Player mcc$fakeFor(World world, GameProfile profile) {
-        // a coremod's class swap constructs a mod subclass of the player class as the view of the game's own player
-        if (org.kylebeep.legacyconnector.v1_7_10.bridge.EntityBridge.takeViewBinding() instanceof Player bound) return bound;
-        if (world != null && world.mcc$fullLevel() instanceof net.minecraft.server.level.ServerLevel s) {
+        var level = world == null ? null : world.mcc$fullLevel();
+        if (level instanceof net.minecraft.server.level.ServerLevel s) {
             return org.kylebeep.legacyconnector.core.LegacyFakePlayers.get(s, profile);
         }
-        // A client level has no fake players: use the integrated server's overworld when there is one.
         net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null) return org.kylebeep.legacyconnector.core.LegacyFakePlayers.get(server.overworld(), profile);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            return legacyconnector.v1_7_10.net.minecraft.client.entity.AbstractClientPlayer.mcc$standIn(level, profile);
+        }
         throw new IllegalStateException("Cannot create a stand-in player without a server");
     }
 

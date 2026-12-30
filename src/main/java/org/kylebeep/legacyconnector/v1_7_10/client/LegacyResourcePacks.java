@@ -40,6 +40,7 @@ public final class LegacyResourcePacks {
     /** The default packs as they are now: the mods' jars and what mods added to the list. */
     static List<IResourcePack> defaultPacks() {
         List<IResourcePack> out = new ArrayList<>();
+        out.add(legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack.mcc$INSTANCE);
         for (Object o : DEFAULT_PACKS.toArray()) if (o instanceof IResourcePack pack) out.add(pack);
         return out;
     }

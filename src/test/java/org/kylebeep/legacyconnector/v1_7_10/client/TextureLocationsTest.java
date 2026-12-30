@@ -21,6 +21,14 @@ class TextureLocationsTest {
     }
 
     @Test
+    void legacyBlockTexturesCanBeFoundThroughTheVanillaPackView() {
+        assertEquals(ResourceLocation.withDefaultNamespace("textures/block/oak_planks.png"),
+                TextureLocations.modern("minecraft", "textures/blocks/planks_oak.png"));
+        assertEquals(legacyconnector.v1_7_10.net.minecraft.client.resources.DefaultResourcePack.mcc$INSTANCE,
+                LegacyResourcePacks.defaultPacks().getFirst());
+    }
+
+    @Test
     void defaultSteveAndAlexMapToLegacy32PxSheets() {
         assertEquals(LegacyEntityTextures.STEVE_32, TextureLocations.modern("minecraft", "textures/entity/steve.png"));
         assertEquals(LegacyEntityTextures.ALEX_32, TextureLocations.modern("minecraft", "textures/entity/alex.png"));
