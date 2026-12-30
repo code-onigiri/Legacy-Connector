@@ -606,7 +606,7 @@ public class Configuration {
                     current.put(listName, prop);
                     list = null;
                     listName = null;
-                } else if (!trimmed.isEmpty()) {
+                } else {
                     list.add(trimmed);
                 }
                 continue;

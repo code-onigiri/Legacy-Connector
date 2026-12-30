@@ -1,8 +1,13 @@
 package org.kylebeep.legacyconnector.core;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.ModAPIManager;
+import legacyconnector.v1_7_10.cpw.mods.fml.common.versioning.VersionParser;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -55,5 +60,25 @@ class ApiEntriesTest {
         var ids = loader.getModList().stream().map(c -> c.getModId()).toList();
         assertFalse(ids.contains("SomeModAPI|Biome"), ids.toString());
         assertTrue(ids.contains("declaredmod"), ids.toString());
+    }
+
+    @Test
+    void theApiManagerListsDiscoveredIdsAndVersions1710() {
+        var manager = ModAPIManager.INSTANCE;
+        System.setProperty(APIS, "");
+        assertFalse(manager.getAPIList().iterator().hasNext());
+
+        System.setProperty(APIS, "SomeModAPI|Biome@6.0.0-alpha,SomeModAPI|Energy@1.2,PlainAPI@,SomeModAPI|Energy@9");
+        var entries = new ArrayList<String>();
+        for (var api : manager.getAPIList()) {
+            entries.add(api.getModId() + "@" + api.getVersion());
+            assertEquals(api.getModId(), api.getProcessedVersion().getLabel());
+            assertEquals(api.getVersion(), api.getProcessedVersion().getVersionString());
+            assertTrue(manager.hasAPI(api.getModId()));
+            if (api.getModId().equals("SomeModAPI|Energy")) {
+                assertTrue(VersionParser.parseVersionReference("SomeModAPI|Energy@[1.1,)").containsVersion(api.getProcessedVersion()));
+            }
+        }
+        assertEquals(List.of("SomeModAPI|Biome@6.0.0-alpha", "SomeModAPI|Energy@1.2", "PlainAPI@"), entries);
     }
 }

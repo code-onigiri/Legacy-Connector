@@ -1,7 +1,10 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import org.kylebeep.legacyconnector.core.LegacyMods;
 
 /**
  * Which {@code @API} packages (named "Owner|part") are available. Mods ask before enabling an integration. The shim provides
@@ -21,16 +24,28 @@ public class ModAPIManager {
     public void injectAPIModContainers(java.util.List<ModContainer> mods, java.util.Map<String, ModContainer> nameLookup) {
     }
 
-    /**
-     * The API containers FML made for {@code @API} packages. APIs are not mods here, so there are none (EnderIO's crash
-     * report and CoFH's ASM core list them).
-     */
-    public Iterable<? extends ModContainer> getAPIList() {
-        return java.util.List.of();
+    private Map<String, String> discoveredVersions;
+    private List<ModContainer> apiContainers = List.of();
+
+    /** API containers are listed separately from active mods, with the version declared by each package. */
+    public synchronized Iterable<? extends ModContainer> getAPIList() {
+        Map<String, String> versions = LegacyMods.discoveredApis();
+        if (discoveredVersions != versions) {
+            apiContainers = versions.entrySet().stream().<ModContainer>map(api -> {
+                ModMetadata metadata = new ModMetadata();
+                metadata.modId = api.getKey();
+                metadata.name = api.getKey();
+                metadata.version = api.getValue();
+                return new DummyModContainer(metadata);
+            }).toList();
+            discoveredVersions = versions;
+        }
+        return apiContainers;
     }
 
     public boolean hasAPI(String name) {
         if (name == null) return false;
+        if (LegacyMods.discoveredApis().containsKey(name)) return true;
         String lower = name.toLowerCase(Locale.ROOT);
         if (PROVIDED.contains(lower)) return true;
         if (Loader.isModLoaded(name)) return true;

@@ -939,10 +939,7 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
             // (Forestry's BuildCraft pipe code is @Optional.Method(modid = "BuildCraftAPI|transport")).
             java.util.Map<String, String> apis = new java.util.LinkedHashMap<>();
             java.util.Set<String> apiPackages = new java.util.LinkedHashSet<>();
-            for (LegacyJar j : legacy) for (String[] api : clientOnlyHere(j) || BackportMods.reason(j) != null ? java.util.List.<String[]>of() : j.apis) {
-                apis.putIfAbsent(api[0], api[1] == null ? "" : api[1]);
-                apiPackages.add(api[3]);
-            }
+            collectAvailableApis(legacy, apis, apiPackages);
             present.addAll(apis.keySet());
             for (LibraryBridges.Bridge b : bridges) if (b.legacyModId() != null) presentTagged.add(b.taggedId());
             presentTagged.addAll(apis.keySet());
@@ -2799,6 +2796,16 @@ public final class LegacyModLocator implements IModFileCandidateLocator {
     /** A jar whose mods are all client-only, on a dedicated server: FML never loaded it there. */
     private static boolean clientOnlyHere(LegacyJar jar) {
         return jar.hasMods() && "SERVER".equals(currentSide) && jar.mods.stream().allMatch(m -> m.clientSideOnly);
+    }
+
+    static void collectAvailableApis(List<LegacyJar> jars, Map<String, String> apis, Set<String> packages) {
+        for (LegacyJar jar : jars) {
+            if (skipReason(jar) != null || LibraryBridges.obsoleteReason(jar) != null) continue;
+            for (String[] api : jar.apis) {
+                apis.putIfAbsent(api[0], api[1] == null ? "" : api[1]);
+                packages.add(api[3]);
+            }
+        }
     }
 
     private static String skipReason(LegacyJar jar) {

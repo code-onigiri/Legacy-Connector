@@ -62,14 +62,7 @@ public class Potion {
 
     protected Potion(int id, boolean isBadEffect, int liquidColor) {
         if (id >= 0 && id < potionTypes.length && potionTypes[id] != null) {
-            // 1.7.10 let the later mod overwrite the slot (and checkers such as DragonAPI's then aborted the game); a free id keeps both
-            int free = Math.max(potionTypes.length, 32);
-            for (int i = 32; i < potionTypes.length; i++) {
-                if (potionTypes[i] == null) {
-                    free = i;
-                    break;
-                }
-            }
+            int free = mcc$relocationId(potionTypes);
             org.slf4j.LoggerFactory.getLogger("LegacyConnector/Potions").warn(
                     "Potion id {} of {} is already used by {}; using {} instead (change one of the ids in the mods' configs)", id,
                     getClass().getName(), potionTypes[id].getClass().getName(), free);
@@ -85,6 +78,17 @@ public class Potion {
         this.effectiveness = isBadEffect ? 0.5D : 1.0D;
         this.liquidColor = liquidColor;
         if (!PotionBridge.isVanilla(id)) PotionBridge.registerLegacy(this);
+    }
+
+    static int mcc$relocationId(Potion[] slots) {
+        // Keep early slots free for legacy mods that scan upward, and prefer ids that fit the legacy NBT byte.
+        for (int i = 255; i >= 32; i--) {
+            if (i >= slots.length || slots[i] == null) return i;
+        }
+        for (int i = 256; i < slots.length; i++) {
+            if (slots[i] == null) return i;
+        }
+        return slots.length;
     }
 
     /**

@@ -444,23 +444,28 @@ public final class LegacyMods {
         return out;
     }
 
-    private record ApiNames(String raw, java.util.Set<String> names) {}
+    private record ApiVersions(String raw, Map<String, String> versions) {}
 
-    private static volatile ApiNames apiNames = new ApiNames("", java.util.Set.of());
+    private static volatile ApiVersions apiVersions = new ApiVersions("", Map.of());
 
     /** Whether {@code id} is the name of an API package in the mods' jars ({@code @API(provides = ...)}) and of no library a modern mod stands for. */
     public static boolean isOnlyApi(String id, String version) {
+        return id != null && discoveredApis().containsKey(id) && !isBridged(id, version);
+    }
+
+    public static Map<String, String> discoveredApis() {
         String raw = org.kylebeep.legacyconnector.core.flags.Flags.LEGACY_APIS.get("");
-        ApiNames known = apiNames;
+        ApiVersions known = apiVersions;
         if (!known.raw().equals(raw)) {
-            java.util.Set<String> names = new java.util.HashSet<>();
+            Map<String, String> versions = new LinkedHashMap<>();
             for (String entry : raw.split(",")) { // name@version
                 int at = entry.indexOf('@');
-                if (!entry.isEmpty()) names.add(at < 0 ? entry : entry.substring(0, at));
+                String id = at < 0 ? entry : entry.substring(0, at);
+                if (!id.isEmpty()) versions.putIfAbsent(id, at < 0 ? "" : entry.substring(at + 1));
             }
-            apiNames = known = new ApiNames(raw, names);
+            apiVersions = known = new ApiVersions(raw, Collections.unmodifiableMap(versions));
         }
-        return known.names().contains(id) && !isBridged(id, version);
+        return known.versions();
     }
 
     /** The libraries a modern mod stands for (the loader's library bridges) as mods of {@code version} see them: a bridge counts where its API is offered. */
