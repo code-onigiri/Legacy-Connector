@@ -1661,7 +1661,8 @@ public final class ItemBridge {
             net.minecraft.world.item.Item modern = fixed != null ? fixed : vanillaItem(info.legacyName(), item.getHasSubtypes() ? meta : 0);
             if (modern == Items.AIR && item instanceof ItemBlock blockItem && blockItem.mcc$block() != null) {
                 var blockForm = BlockBridge.toModern(blockItem.mcc$block(), meta).getBlock().asItem();
-                if (blockForm != Items.AIR) modern = blockForm;
+                // not the carrot for the carrot crop, redstone dust for the wire: those only place the block
+                if (blockForm != Items.AIR && !(blockForm instanceof net.minecraft.world.item.ItemNameBlockItem)) modern = blockForm;
             }
             var stack = new net.minecraft.world.item.ItemStack(modern, count);
             Map<Item, Map<Integer, Carried>> hosted = carried;
