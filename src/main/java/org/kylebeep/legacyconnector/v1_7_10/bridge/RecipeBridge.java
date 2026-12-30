@@ -174,7 +174,7 @@ public final class RecipeBridge {
             }
         }
         ShapelessOreRecipe recipe = new ShapelessOreRecipe(output, params);
-        RECIPES.add(new Shapeless(owner(), recipe, output.copy(), new ArrayList<>(List.of(params))));
+        RECIPES.add(new Shapeless(owner(), recipe, output.copy(), recipe.getInput()));
         CraftingManager.getInstance().mcc$track(recipe);
     }
 
@@ -195,8 +195,8 @@ public final class RecipeBridge {
         if (recipe instanceof ShapedOreRecipe s) {
             addShapedSpec(s, s.getRecipeOutput(), s.mcc$args, overridesLogic(s, ShapedOreRecipe.class));
         } else if (recipe instanceof ShapelessOreRecipe s) {
-            if (s.getRecipeOutput() != null && java.util.Arrays.stream(s.mcc$args).noneMatch(java.util.Objects::isNull)) {
-                RECIPES.add(new Shapeless(owner(), s, s.getRecipeOutput().copy(), new ArrayList<>(List.of(s.mcc$args))));
+            if (s.getRecipeOutput() != null) {
+                RECIPES.add(new Shapeless(owner(), s, s.getRecipeOutput().copy(), s.getInput()));
             }
         } else if (recipe instanceof ShapedRecipes s) {
             int live = overridesLogic(s, ShapedRecipes.class) ? addCustom(s) : -1;
@@ -624,8 +624,10 @@ public final class RecipeBridge {
         o.addProperty("type", "minecraft:crafting_shapeless");
         o.addProperty("category", "misc");
         JsonArray ings = new JsonArray();
+        if (s.inputs.isEmpty()) return null;
         for (Object in : s.inputs) {
-            JsonElement ing = ingredient(in);
+            String ore = s.source instanceof ShapelessOreRecipe ? OreDictionary.oreNameOf(in) : null;
+            JsonElement ing = ingredient(ore == null ? in : ore);
             if (ing == null) return null;
             ings.add(ing);
         }

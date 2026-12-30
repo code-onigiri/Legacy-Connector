@@ -39,7 +39,7 @@ final class OldBiomeMap1710 implements OldBiomeMap.Source {
         for (int id : LegacyBiomeClimate.special(CoremodSitesGen::specialBiome).keySet()) placed.add(BiomeGenBase.mcc$biomeOrOcean(id));
         for (var edit : LegacyBiomeClimate.edits()) if (onLand(edit.replaced())) placed.add(BiomeGenBase.mcc$biomeOrOcean(edit.biome()));
         // the hills layer's variant of a biome, a mod's one of the game's biomes too
-        for (int id = 0; id + 128 < BiomeGenBase.getBiomeGenArray().length; id++) {
+        for (int id = 0; id < 128; id++) {
             BiomeGenBase variant = BiomeGenBase.getBiomeGenArray()[id + 128];
             if (variant != null && (id < 40 || placed.contains(BiomeGenBase.getBiomeGenArray()[id]))) placed.add(variant);
         }

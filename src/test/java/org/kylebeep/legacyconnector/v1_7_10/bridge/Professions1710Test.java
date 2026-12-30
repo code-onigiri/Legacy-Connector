@@ -2,6 +2,7 @@ package org.kylebeep.legacyconnector.v1_7_10.bridge;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.google.common.collect.Multimap;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -67,6 +68,40 @@ class Professions1710Test {
         assertTrue(LegacyProfessions.contains(wizard));
         assertTrue(VillagerRegistry.getRegisteredVillagers().containsAll(List.of(0, 1, 2, 3, 4, WIZARD, PLAIN, LATE, MERCHANT)));
         assertFalse(LegacyProfessions.contains(VillagerProfession.FARMER));
+    }
+
+    @Test
+    void theLegacyTradeHandlerFieldSharesRegistrationsWithTheBridge() throws ReflectiveOperationException {
+        int id = 194;
+        var registry = VillagerRegistry.instance();
+        var field = VillagerRegistry.class.getDeclaredField("tradeHandlers");
+        assertEquals(Multimap.class, field.getType());
+        field.setAccessible(true);
+        var handlers = (Multimap<?, ?>) field.get(registry);
+        var calls = new ArrayList<Integer>();
+        var list = new MerchantRecipeList();
+        var random = new java.util.Random(1);
+        VillagerRegistry.IVillageTradeHandler failing = (villager, trades, rand) -> {
+            calls.add(1);
+            throw new IllegalStateException("test trade handler");
+        };
+        VillagerRegistry.IVillageTradeHandler succeeding = (villager, trades, rand) -> calls.add(2);
+
+        assertFalse(handlers.containsKey(id));
+        VillagerRegistry.manageVillagerTrades(list, null, id, random);
+        assertTrue(calls.isEmpty());
+        try {
+            registry.registerVillageTradeHandler(id, failing);
+            registry.registerVillageTradeHandler(id, succeeding);
+            assertTrue(handlers.containsEntry(id, failing));
+            assertTrue(handlers.values().contains(succeeding));
+            VillagerRegistry.manageVillagerTrades(list, null, id, random);
+            assertEquals(List.of(1, 2), calls);
+        } finally {
+            handlers.remove(id, failing);
+            handlers.remove(id, succeeding);
+        }
+        assertFalse(handlers.containsKey(id));
     }
 
     @Test

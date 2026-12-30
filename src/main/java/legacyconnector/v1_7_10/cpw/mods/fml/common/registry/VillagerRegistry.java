@@ -1,5 +1,6 @@
 package legacyconnector.v1_7_10.cpw.mods.fml.common.registry;
 
+import com.google.common.collect.Multimap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Random;
@@ -16,6 +17,7 @@ import org.kylebeep.legacyconnector.v1_7_10.bridge.VillagerBridge;
  */
 public class VillagerRegistry {
     private static final VillagerRegistry INSTANCE = new VillagerRegistry();
+    private final Multimap<Integer, IVillageTradeHandler> tradeHandlers = VillagerBridge.tradeHandlers();
 
     public interface IVillageCreationHandler {
         legacyconnector.v1_7_10.net.minecraft.world.gen.structure.StructureVillagePieces.PieceWeight getVillagePieceWeight(Random random, int size);

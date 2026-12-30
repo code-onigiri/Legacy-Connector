@@ -117,7 +117,7 @@ public class GameRegistry {
     }
 
     public static Item registerItem(Item item, String name, String modId) {
-        ItemBridge.register(item, name, modId);
+        ItemBridge.register(item, name, null);
         return item;
     }
 

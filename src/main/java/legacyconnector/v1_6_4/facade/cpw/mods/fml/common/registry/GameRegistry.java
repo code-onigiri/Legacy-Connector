@@ -73,7 +73,7 @@ public final class GameRegistry {
     }
 
     public static void registerItem(Item item, String name, String modId) {
-        legacyconnector.v1_7_10.cpw.mods.fml.common.registry.GameRegistry.registerItem(item, name, modId);
+        org.kylebeep.legacyconnector.v1_7_10.bridge.ItemBridge.register(item, name, modId);
     }
 
     public static void registerCraftingHandler(legacyconnector.v1_6_4.cpw.mods.fml.common.ICraftingHandler handler) {
