@@ -680,13 +680,13 @@ public final class ReflectiveEventBus {
     }
 
     /** One listener as legacy code sees it (Forge's listener lists): its handler's name, priority and an invoker. */
-    public record ListenerView(String name, int priority, Object owner, java.util.function.Consumer<Object> invoker) {}
+    public record ListenerView(String name, int priority, Object owner, Object ownerToken, java.util.function.Consumer<Object> invoker) {}
 
     /** The listeners an event of {@code eventType} reaches, in dispatch order. */
     public List<ListenerView> listenersFor(Class<?> eventType) {
         List<ListenerView> out = new ArrayList<>();
         for (Listener l : dispatchCache.computeIfAbsent(eventType, this::collect)) {
-            out.add(new ListenerView(l.name, l.priority, l.owner, event -> {
+            out.add(new ListenerView(l.name, l.priority, l.owner, l.ownerToken, event -> {
                 try {
                     l.handle.invoke(event);
                 } catch (RuntimeException | Error e) {
@@ -704,7 +704,7 @@ public final class ReflectiveEventBus {
         Map<Object, List<ListenerView>> out = new java.util.LinkedHashMap<>();
         for (Listener l : listeners) {
             if (l.owner == null) continue;
-            out.computeIfAbsent(l.owner, k -> new ArrayList<>()).add(new ListenerView(l.name, l.priority, l.owner, event -> {
+            out.computeIfAbsent(l.owner, k -> new ArrayList<>()).add(new ListenerView(l.name, l.priority, l.owner, l.ownerToken, event -> {
                 try {
                     l.handle.invoke(event);
                 } catch (RuntimeException | Error e) {

@@ -59,6 +59,12 @@ class VanillaItemWrapperConstructorTest {
     }
 
     @Test
+    void aCropBlockItemDoesNotBecomeTheFoodThatPlantsIt() {
+        var carrots = new ItemBlock(new VanillaInfo("minecraft:carrots", 141, null), Blocks.carrots);
+        assertTrue(ItemBridge.toModern(carrots, 1, 0).isEmpty());
+    }
+
+    @Test
     void everyHandWrittenVanillaItemClassHasTheWrapperConstructor() {
         List<String> missing = new ArrayList<>();
         for (String simple : new java.util.TreeSet<>(ItemBridge.RUNTIME_CLASSES.values())) {

@@ -80,14 +80,22 @@ public class CodeListedMixins1710Test implements Opcodes {
         return applied(dropped, Map.of(), configs);
     }
 
+    private Map<String, JsonObject> applied(Set<String> dropped, String json, String[] configs) {
+        return applied(dropped, Map.of(), java.util.function.UnaryOperator.identity(), configFiles(json, configs), "CLIENT");
+    }
+
     private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected, String... configs) {
         return applied(dropped, selected, java.util.function.UnaryOperator.identity(), configs);
     }
 
     private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected, java.util.function.UnaryOperator<String> classMap, String... configs) {
+        return applied(dropped, selected, classMap, configFiles("{\"package\": \"lib.mixins\"}", configs), "CLIENT");
+    }
+
+    private static Map<String, byte[]> configFiles(String json, String[] configs) {
         Map<String, byte[]> files = new LinkedHashMap<>();
-        for (String c : configs) files.put(c, "{\"package\": \"lib.mixins\"}".getBytes(StandardCharsets.UTF_8));
-        return applied(dropped, selected, classMap, files, "CLIENT");
+        for (String c : configs) files.put(c, json.getBytes(StandardCharsets.UTF_8));
+        return files;
     }
 
     private Map<String, JsonObject> applied(Set<String> dropped, Map<String, List<String>> selected,
@@ -219,6 +227,16 @@ public class CodeListedMixins1710Test implements Opcodes {
             assertFalse(n.methods.stream().anyMatch(m -> m.name.equals("change")), "the change to the game's code stays out");
         }
         assertTrue(dropped.contains(only.name.replace('/', '.')), "reported as not applied");
+    }
+
+    @Test
+    void emptyArraysStillAllowCodeListedMixins() {
+        mixin("lib/mixins/MixinSkull", SKULL, "lib/Rotating");
+        var configs = applied(new HashSet<>(), """
+                {"package":"lib.mixins","mixins":[],"client":[],"server":[]}
+                """, new String[] {"mixins.lib.early.json"});
+        assertEquals(1, configs.size());
+        assertEquals("[\"MixinSkull\"]", configs.values().iterator().next().get("mixins").toString());
     }
 
     @Test

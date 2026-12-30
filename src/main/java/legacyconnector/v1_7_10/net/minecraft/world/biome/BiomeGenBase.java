@@ -20,7 +20,8 @@ public class BiomeGenBase {
             new legacyconnector.v1_7_10.net.minecraft.world.gen.NoiseGeneratorPerlin(new Random(1234L), 1);
     protected static final legacyconnector.v1_7_10.net.minecraft.world.gen.NoiseGeneratorPerlin plantNoise =
             new legacyconnector.v1_7_10.net.minecraft.world.gen.NoiseGeneratorPerlin(new Random(2345L), 1);
-    private static final BiomeGenBase[] biomeList = new BiomeGenBase[256];
+    private static final int VANILLA_BIOME_LIMIT = 256;
+    private static final BiomeGenBase[] biomeList = new BiomeGenBase[65536];
     public static final Set<BiomeGenBase> explorationBiomesList = new HashSet<>();
     public static final Height height_Default = new Height(0.1F, 0.2F);
     public static final Height height_ShallowWaters = new Height(-0.5F, 0.0F);
@@ -114,10 +115,10 @@ public class BiomeGenBase {
 
     /** The climate of each vanilla biome as the game made it, to tell what a mod changed later (see {@link #mcc$climateChanges}). */
     private static final org.kylebeep.legacyconnector.core.worldgen.LegacyClimate[] MCC_CLIMATE_BASE =
-            new org.kylebeep.legacyconnector.core.worldgen.LegacyClimate[256];
+            new org.kylebeep.legacyconnector.core.worldgen.LegacyClimate[VANILLA_BIOME_LIMIT];
 
     static {
-        for (int i = 0; i < biomeList.length; i++) if (biomeList[i] != null) MCC_CLIMATE_BASE[i] = biomeList[i].mcc$climate();
+        for (int i = 0; i < MCC_CLIMATE_BASE.length; i++) if (biomeList[i] != null) MCC_CLIMATE_BASE[i] = biomeList[i].mcc$climate();
     }
 
     private org.kylebeep.legacyconnector.core.worldgen.LegacyClimate mcc$climate() {
@@ -127,7 +128,7 @@ public class BiomeGenBase {
     /** What mods wrote into the climate fields of the game's own biomes ({@code temperature}, {@code setEnableSnow()}, ...), by biome. */
     public static java.util.Map<BiomeGenBase, org.kylebeep.legacyconnector.core.worldgen.LegacyClimate.Change> mcc$climateChanges() {
         var out = new java.util.LinkedHashMap<BiomeGenBase, org.kylebeep.legacyconnector.core.worldgen.LegacyClimate.Change>();
-        for (int i = 0; i < biomeList.length; i++) {
+        for (int i = 0; i < MCC_CLIMATE_BASE.length; i++) {
             BiomeGenBase b = biomeList[i];
             // a mod's own biome in the place of the game's: its climate is the vanilla biome's now
             if (MCC_CLIMATE_BASE[i] == null || b == null || b.mcc$owner != null && !b.mcc$replacesVanilla()) continue;
@@ -301,7 +302,9 @@ public class BiomeGenBase {
         // from the top down: mods' configs default to low ids (ASJCore's Helheim to 40), and a biome built later checks that its
         // configured id still holds its own biome, so a moved biome must not take an id another mod has yet to fill
         int free = -1;
-        for (int i = biomeList.length - 1; i >= 40 && free < 0; i--) {
+        int limit = id < VANILLA_BIOME_LIMIT ? VANILLA_BIOME_LIMIT : biomeList.length;
+        int first = id < VANILLA_BIOME_LIMIT ? 40 : VANILLA_BIOME_LIMIT;
+        for (int i = limit - 1; i >= first && free < 0; i--) {
             if (i >= 128 && i <= 167) continue; // vanilla's mutated variants
             if (biomeList[i] == null && !RESERVED_IDS.contains(i)) free = i;
         }
