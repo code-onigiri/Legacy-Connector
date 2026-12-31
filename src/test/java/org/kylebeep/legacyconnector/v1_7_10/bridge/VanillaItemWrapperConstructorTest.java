@@ -46,7 +46,7 @@ class VanillaItemWrapperConstructorTest {
 
     @Test
     void anExplicitItemMappingTakesPriorityOverTheBlockForm() {
-        var wheat = Item.getItemFromBlock(Blocks.wheat);
+        var wheat = new ItemBlock(new VanillaInfo("minecraft:wheat", 59, null), Blocks.wheat);
         assertSame(Items.WHEAT, ItemBridge.toModern(wheat, 1, 0).getItem());
     }
 

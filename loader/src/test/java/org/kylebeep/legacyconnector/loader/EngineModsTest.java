@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -116,6 +120,24 @@ class EngineModsTest {
         assertNotNull(LibraryBridges.obsoleteReason(jar(LegacyVersion.V1_12_2, "foamfix")));
         assertNotNull(LibraryBridges.obsoleteReason(jar(LegacyVersion.V1_12_2, "gnetum")));
         assertNotNull(LibraryBridges.obsoleteReason(jar(LegacyVersion.V1_12_2, "fastquit")));
+    }
+
+    @Test
+    void aSkippedEngineJarDoesNotAdvertiseAnApi() {
+        LegacyJar skipped = jar(LegacyVersion.V1_7_10, "fastcraft");
+        skipped.apis.add(new String[] {"ExampleAPI", "4", "fastcraft", "example.unavailable"});
+        LegacyJar available = jar(LegacyVersion.V1_7_10, "example");
+        available.apis.add(new String[] {"ExampleAPI", "2", "example", "example.available"});
+        Map<String, String> apis = new HashMap<>();
+        Set<String> packages = new HashSet<>();
+
+        LegacyModLocator.collectAvailableApis(List.of(skipped), apis, packages);
+        assertTrue(apis.isEmpty());
+        assertTrue(packages.isEmpty());
+
+        LegacyModLocator.collectAvailableApis(List.of(skipped, available), apis, packages);
+        assertEquals(Map.of("ExampleAPI", "2"), apis);
+        assertEquals(Set.of("example.available"), packages);
     }
 
     @Test
